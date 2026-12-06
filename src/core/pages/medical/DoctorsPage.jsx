@@ -37,7 +37,7 @@ export default function DoctorsPage() {
             { name: "phone", label: "Phone" },
             { name: "email", label: "Email" },
             { name: "status", label: "Status", type: "select", options: ["active", "inactive"], col: true },
-            { name: "photo", label: "Photo URL" },
+            { name: "photo", label: "Photo", type: "image" },
             { name: "isActive", label: "Enabled", type: "boolean" },
             { name: "schedule", label: "Schedule (JSON)", type: "json", span: "full", placeholder: '[ { "day": "Sun", "start": "10:00", "end": "13:00" } ]' },
           ]}

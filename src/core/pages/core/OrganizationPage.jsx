@@ -3,6 +3,7 @@ import { Save, Building, Plus, Trash2 } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { PageHeader, SectionCard, FormField, Loading, Textarea, useToast } from "../../components/common.jsx";
+import ImageUploader from "../../components/ImageUploader.jsx";
 import { api } from "../../api/crud.js";
 
 // ---------------------------------------------------------------------------
@@ -91,8 +92,8 @@ export default function OrganizationPage() {
               <FormField label="About" className="sm:col-span-2">
                 <Textarea rows={4} value={form.about} onChange={(e) => set("about", e.target.value)} />
               </FormField>
-              <FormField label="Logo URL"><Input value={form.logoUrl} onChange={(e) => set("logoUrl", e.target.value)} /></FormField>
-              <FormField label="Favicon URL"><Input value={form.faviconUrl} onChange={(e) => set("faviconUrl", e.target.value)} /></FormField>
+              <FormField label="Logo"><ImageUploader value={form.logoUrl} onChange={(url) => set("logoUrl", url)} folder="logo" label="logo" /></FormField>
+              <FormField label="Favicon"><ImageUploader value={form.faviconUrl} onChange={(url) => set("faviconUrl", url)} folder="logo" label="favicon" /></FormField>
             </div>
           </SectionCard>
 

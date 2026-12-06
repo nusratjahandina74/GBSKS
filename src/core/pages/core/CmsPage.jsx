@@ -9,6 +9,7 @@ import {
   PageHeader, SectionCard, DataTable, Pagination, SearchBar, FormField, Modal,
   StatusBadge, Loading, Select, Textarea, useToast,
 } from "../../components/common.jsx";
+import ImageUploader from "../../components/ImageUploader.jsx";
 import { api } from "../../api/crud.js";
 
 // ---------------------------------------------------------------------------
@@ -75,7 +76,7 @@ const ITEM_FIELDS = {
 
 const ITEM_LABELS = {
   icon: "Icon key", title: "Title", text: "Text", value: "Value", label: "Badge / time",
-  link: "Link / video URL", image: "Image URL",
+  link: "Link / video URL", image: "Image",
 };
 
 const RESOURCES = {
@@ -93,7 +94,7 @@ const RESOURCES = {
       { name: "subtitle", label: "Subtitle" },
       { name: "hero.heading", label: "Hero heading", span: 2 },
       { name: "hero.subheading", label: "Hero subheading", type: "textarea", span: 2 },
-      { name: "hero.image", label: "Hero banner image URL", span: 2, hint: "Optional background image shown behind the hero text." },
+      { name: "hero.image", label: "Hero banner image", type: "image", span: 2, hint: "Optional background image shown behind the hero text." },
       { name: "hero.ctaLabel", label: "Hero button label" },
       { name: "hero.ctaLink", label: "Hero button link" },
       { name: "sections", label: "Page sections", type: "sections", span: 2, hint: "Add, edit, reorder or remove every block on this landing page." },
@@ -131,7 +132,7 @@ const RESOURCES = {
       { name: "title", label: "Title", required: true, span: 2 },
       { name: "slug", label: "Slug", required: true, span: 2 },
       { name: "category", label: "Category", type: "select", options: [{ value: "news", label: "News" }, { value: "event", label: "Event" }, { value: "notice", label: "Notice" }] },
-      { name: "image", label: "Image URL" },
+      { name: "image", label: "Image", type: "image" },
       { name: "targetPanels", label: "Target panels", type: "multiselect", options: PANEL_OPTIONS, span: 2, hint: "Leave all unchecked for an untargeted news/event shown everywhere. For a Notice, pick the panels that should see it." },
       { name: "excerpt", label: "Excerpt", type: "textarea", span: 2 },
       { name: "body", label: "Body", type: "textarea", span: 2 },
@@ -150,7 +151,7 @@ const RESOURCES = {
       { name: "title", label: "Title", required: true, span: 2 },
       { name: "personName", label: "Person name" },
       { name: "projectKey", label: "Project", type: "select", options: PROJECT_OPTIONS },
-      { name: "photo", label: "Photo URL", span: 2 },
+      { name: "photo", label: "Photo", type: "image", span: 2 },
       { name: "story", label: "Story", type: "textarea", span: 2 },
       { name: "order", label: "Order", type: "number" },
       { name: "isActive", label: "Active", type: "checkbox" },
@@ -168,7 +169,7 @@ const RESOURCES = {
       { name: "title", label: "Title", required: true, span: 2 },
       { name: "slug", label: "Slug", required: true, span: 2 },
       { name: "description", label: "Description", type: "textarea", span: 2 },
-      { name: "image", label: "Image URL", span: 2 },
+      { name: "image", label: "Image", type: "image", span: 2 },
       { name: "targetAmount", label: "Target amount", type: "number" },
       { name: "collectedAmount", label: "Collected amount", type: "number" },
       { name: "isActive", label: "Active", type: "checkbox" },
@@ -281,6 +282,8 @@ function SectionRow({ section, index, total, onUpdate, onRemove, onMove }) {
                       <FormField key={f} label={ITEM_LABELS[f]}>
                         {f === "text" ? (
                           <Textarea rows={2} value={it[f] || ""} onChange={(e) => setItem(j, f, e.target.value)} />
+                        ) : f === "image" ? (
+                          <ImageUploader value={it[f] || ""} onChange={(url) => setItem(j, f, url)} folder="landing" label="item image" />
                         ) : (
                           <Input value={it[f] || ""} onChange={(e) => setItem(j, f, e.target.value)} />
                         )}
@@ -430,13 +433,17 @@ function FooterContactEditor() {
   );
 }
 
-export default function CmsPage() {
+export default function CmsPage({ projectSlug = "" } = {}) {
   const toast = useToast();
   const [searchParams] = useSearchParams();
   const slugParam = searchParams.get("slug") || "";
   const [tab, setTab] = useState("pages");
   const config = RESOURCES[tab];
   const isFooterTab = tab === "footercontact";
+  // When a projectSlug is supplied the editor is locked to that ONE landing
+  // page (Main site = "home", PHCTP = "training", PHCP = "medical") so each
+  // project's Super Admin edits only their OWN page — never another project's.
+  const scopedPages = Boolean(projectSlug);
 
   const [rows, setRows] = useState([]);
   const [meta, setMeta] = useState({ page: 1, pages: 1, total: 0 });
@@ -454,10 +461,15 @@ export default function CmsPage() {
   const load = () => {
     if (!config) { setLoading(false); return; }
     setLoading(true);
-    config.resource().list({ page, limit: 10, q: q || undefined })
+    const lockToPage = scopedPages && tab === "pages";
+    const params = lockToPage ? { page: 1, limit: 100 } : { page, limit: 10, q: q || undefined };
+    config.resource().list(params)
       .then((res) => {
-        setRows(res.items || []);
-        setMeta({ page: res.page || 1, pages: res.pages || 1, total: res.total || 0 });
+        const items = lockToPage ? (res.items || []).filter((r) => r.slug === projectSlug) : (res.items || []);
+        setRows(items);
+        setMeta(lockToPage
+          ? { page: 1, pages: 1, total: items.length }
+          : { page: res.page || 1, pages: res.pages || 1, total: res.total || 0 });
       })
       .catch(() => toast.error(`Could not load ${config.label.toLowerCase()}.`))
       .finally(() => setLoading(false));
@@ -557,8 +569,8 @@ export default function CmsPage() {
     <div>
       <PageHeader
         title="Website CMS"
-        subtitle="Edit the Main, PHCTP and Primary Health Care landing pages — changes go live immediately"
-        actions={config ? <Button onClick={openCreate}><Plus className="h-4 w-4" /> New {config.label.replace(/s$/, "").toLowerCase()}</Button> : undefined}
+        subtitle={scopedPages ? "Edit this project's landing page — every block is stored in the database and goes live immediately" : "Edit the Main, PHCTP and Primary Health Care landing pages — changes go live immediately"}
+        actions={config && !(scopedPages && tab === "pages") ? <Button onClick={openCreate}><Plus className="h-4 w-4" /> New {config.label.replace(/s$/, "").toLowerCase()}</Button> : undefined}
       />
 
       <div className="flex flex-wrap gap-1 mb-4 border-b">
@@ -582,7 +594,7 @@ export default function CmsPage() {
         </div>
         <div className="p-4">
           <DataTable columns={columns} rows={rows} loading={loading} />
-          <Pagination page={meta.page} pages={meta.pages} total={meta.total} onPage={setPage} />
+          {!(scopedPages && tab === "pages") && <Pagination page={meta.page} pages={meta.pages} total={meta.total} onPage={setPage} />}
         </div>
       </SectionCard>
       )}
@@ -606,6 +618,8 @@ export default function CmsPage() {
                 <Textarea value={form[f.name] ?? ""} onChange={(e) => setForm({ ...form, [f.name]: e.target.value })} rows={4} />
               ) : f.type === "sections" ? (
                 <SectionsEditor value={form[f.name]} onChange={(v) => setForm({ ...form, [f.name]: v })} />
+              ) : f.type === "image" ? (
+                <ImageUploader value={form[f.name] ?? ""} onChange={(url) => setForm({ ...form, [f.name]: url })} folder="landing" label={f.label} />
               ) : f.type === "json" ? (
                 <Textarea value={form[f.name] ?? ""} onChange={(e) => setForm({ ...form, [f.name]: e.target.value })} rows={8} className="font-mono text-xs" />
               ) : f.type === "select" ? (

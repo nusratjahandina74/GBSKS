@@ -52,7 +52,7 @@ export default function PatientsPage() {
             { name: "category", label: "Category", type: "select", options: ["general", "welfare"], col: true },
             { name: "status", label: "Status", type: "select", options: ["active", "inactive"], col: true },
             { name: "healthCardNo", label: "Health card no" },
-            { name: "photo", label: "Photo URL" },
+            { name: "photo", label: "Photo", type: "image" },
             { name: "isActive", label: "Enabled", type: "boolean" },
             { name: "address", label: "Address", type: "textarea", span: "full" },
           ]}

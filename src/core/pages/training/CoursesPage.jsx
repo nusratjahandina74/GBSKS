@@ -83,7 +83,7 @@ export default function CoursesPage() {
             defaults={{ isActive: true }}
             fields={[
               { name: "name", label: "Name", required: true, col: true },
-              { name: "logo", label: "Logo URL", col: true },
+              { name: "logo", label: "Logo", type: "image", col: true, folder: "logo" },
               { name: "order", label: "Display order", type: "number" },
               { name: "design", label: "Design (JSON)", type: "json", span: "full" },
               { name: "fields", label: "Fields (JSON)", type: "json", span: "full" },

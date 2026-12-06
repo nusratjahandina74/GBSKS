@@ -6,6 +6,7 @@ import {
   SectionCard, DataTable, Pagination, SearchBar, FormField, Modal,
   StatusBadge, Select, Textarea, EmptyState, useToast,
 } from "./common.jsx";
+import ImageUploader from "./ImageUploader.jsx";
 import { toDateInput } from "../lib/format.js";
 import { useOrgConfig } from "../context/OrgConfigContext.jsx";
 
@@ -20,7 +21,7 @@ import { useOrgConfig } from "../context/OrgConfigContext.jsx";
 //     options, load, optionLabel, optionValue, defaultValue, step, min, max,
 //     placeholder, formOnly, readOnly }
 //   type ∈ text | number | money | textarea | select | date | datetime | time
-//         | boolean | ref | json | password | phone
+//         | boolean | ref | json | password | phone | image
 // ---------------------------------------------------------------------------
 
 const asOptions = (options) =>
@@ -191,6 +192,7 @@ export default function ResourceManager({
     if (field.type === "ref") return labelFor(field, pickRefId(v));
     if (field.type === "money") return typeof v === "number" ? fmtMoney(v) : (v ?? "—");
     if (field.type === "phone") return v ? fmtPhone(v) : "—";
+    if (field.type === "image") return v ? <img src={v} alt="" className="h-10 w-10 rounded-md border bg-muted object-cover" /> : "—";
     if ((field.type === "date" || field.type === "datetime") && v) {
       const d = new Date(v);
       return Number.isNaN(d.getTime()) ? String(v) : d.toLocaleDateString("en-GB");
@@ -258,6 +260,8 @@ export default function ResourceManager({
         return <Input type="datetime-local" value={v ?? ""} onChange={(e) => set(f.name, e.target.value)} />;
       case "time":
         return <Input type="time" value={v ?? ""} onChange={(e) => set(f.name, e.target.value)} />;
+      case "image":
+        return <ImageUploader value={v || ""} onChange={(url) => set(f.name, url)} folder={f.folder} label={f.label} />;
       default:
         return <Input type={f.type === "password" ? "password" : "text"} value={v ?? ""} onChange={(e) => set(f.name, e.target.value)} placeholder={f.placeholder} />;
     }

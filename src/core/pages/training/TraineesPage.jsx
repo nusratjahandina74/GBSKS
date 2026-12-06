@@ -28,7 +28,7 @@ export default function TraineesPage() {
         { name: "gender", label: "Gender", type: "select", options: GENDER, col: true },
         { name: "admittedAt", label: "Admission date", type: "date" },
         { name: "status", label: "Status", type: "select", options: STATUS, col: true },
-        { name: "photo", label: "Photo URL" },
+        { name: "photo", label: "Photo", type: "image" },
         { name: "isActive", label: "Active", type: "boolean", col: true, tableLabel: "Enabled" },
         { name: "address", label: "Address", type: "textarea", span: "full" },
       ]}

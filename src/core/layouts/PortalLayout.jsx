@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { LogOut, Menu, X, Globe, ChevronDown } from "lucide-react";
+import { LogOut, Menu, X, Globe, ChevronDown, ExternalLink } from "lucide-react";
 import { cn } from "../../lib/utils";
 import ThemeToggle from "../../components/ThemeToggle";
 import { getCoreUser } from "../api/coreClient.js";
@@ -51,17 +51,23 @@ export default function PortalLayout({ title, subtitle, accent = "indigo", navIt
 
   const renderItem = (item) => {
     const Icon = item.icon;
-    const active = isActive(item);
+    const active = !item.external && isActive(item);
+    const className = cn(
+      "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+      active ? cn(accentClass, "text-white") : "text-muted-foreground hover:bg-accent hover:text-foreground",
+    );
+    // External items open another app (School / PHCTP / PHCP) in a new tab.
+    if (item.external) {
+      return (
+        <a key={item.to} href={item.to} target="_blank" rel="noreferrer" onClick={() => setOpen(false)} className={className}>
+          {Icon ? <Icon className="h-4 w-4 shrink-0" /> : <span className="h-4 w-4" />}
+          <span className="truncate flex-1">{item.label}</span>
+          <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-60" />
+        </a>
+      );
+    }
     return (
-      <Link
-        key={item.to}
-        to={item.to}
-        onClick={() => setOpen(false)}
-        className={cn(
-          "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-          active ? cn(accentClass, "text-white") : "text-muted-foreground hover:bg-accent hover:text-foreground",
-        )}
-      >
+      <Link key={item.to} to={item.to} onClick={() => setOpen(false)} className={className}>
         {Icon ? <Icon className="h-4 w-4 shrink-0" /> : <span className="h-4 w-4" />}
         <span className="truncate">{item.label}</span>
       </Link>

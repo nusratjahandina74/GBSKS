@@ -1,19 +1,24 @@
 import { Outlet } from "react-router-dom";
 import {
-  LayoutDashboard, Building2, Users, ShieldCheck, Globe2, HeartHandshake, ClipboardList, Mail, Settings,
+  LayoutDashboard, Globe2, HeartHandshake, ClipboardList, Mail, Settings,
   School, GraduationCap, Stethoscope, ExternalLink,
 } from "lucide-react";
 import PortalLayout from "../../layouts/PortalLayout.jsx";
 import { moduleUrl } from "../../api/crossApp.js";
 
 // ---------------------------------------------------------------------------
-// Super Admin / Branch Admin shell. Nests every /core/* page inside the shared
-// PortalLayout with the core portal's GROUPED navigation:
-//   Overview · Branches & Users · Website CMS · Finance & Donations · Projects.
+// Chairman / Organization Master Super Admin shell.
 //
-// "Open module" hands off to each programme's OWN standalone app (School /
-// PHCTP / PHCP) with a single sign-on token, so the Super Admin never logs in
-// a second time.
+// This console is deliberately CLEAN and high-level only. Each project's own
+// Super Admin owns 100% of their project's creation/editing (branches, users,
+// courses/doctors, landing-page CMS) inside their OWN standalone app — so the
+// Chairman sidebar no longer duplicates that project-level CRUD. It keeps only
+// Chairman-level controls:
+//   Overview (cross-project analytics) · Main Website CMS · Donations &
+//   Verification · Notices & Messages · Projects switcher.
+//
+// "Open module" (and the Projects group) hands off to each programme's OWN
+// standalone app (School / PHCTP / PHCP) with a single sign-on token.
 // ---------------------------------------------------------------------------
 
 const MODULES = [
@@ -28,41 +33,30 @@ export const CORE_NAV_GROUPS = [
     items: [{ to: "/core", label: "Dashboard", icon: LayoutDashboard, end: true }],
   },
   {
-    label: "Branches & Users",
+    label: "Main Website CMS",
     items: [
-      { to: "/core/branches", label: "Branches", icon: Building2 },
-      { to: "/core/schools", label: "Schools Management", icon: School },
-      { to: "/core/users", label: "Users & Staff", icon: Users },
-      { to: "/core/roles", label: "Roles & Permissions", icon: ShieldCheck },
+      { to: "/core/cms?slug=home", label: "Main GBSKS Page", icon: Globe2 },
+      { to: "/core/organization", label: "Brand & Footer", icon: Settings },
     ],
   },
   {
-    label: "Website CMS",
+    label: "Donations & Verification",
     items: [
-      { to: "/core/cms?slug=home", label: "Main Website", icon: Globe2 },
-      { to: "/core/cms?slug=training", label: "PHCTP Page", icon: Globe2 },
-      { to: "/core/cms?slug=medical", label: "Primary Health Care", icon: Globe2 },
-    ],
-  },
-  {
-    label: "Finance & Donations",
-    items: [
-      { to: "/core/donations", label: "Donations", icon: HeartHandshake },
+      { to: "/core/donations", label: "Donations & TrxID", icon: HeartHandshake },
       { to: "/core/applications", label: "Applications", icon: ClipboardList },
-      { to: "/core/messages", label: "Messages", icon: Mail },
     ],
+  },
+  {
+    label: "Notices & Messages",
+    items: [{ to: "/core/messages", label: "Messages", icon: Mail }],
   },
   {
     label: "Projects",
     items: [
-      { to: "/dashboard/school-admin", label: "School", icon: School },
-      { to: "/training", label: "PHCTP", icon: GraduationCap },
-      { to: "/medical", label: "Medical", icon: Stethoscope },
+      { to: moduleUrl.school("/"), label: "School (GFMSC)", icon: School, external: true },
+      { to: moduleUrl.training("/"), label: "Training (PHCTP)", icon: GraduationCap, external: true },
+      { to: moduleUrl.medical("/"), label: "Medical (PHCP)", icon: Stethoscope, external: true },
     ],
-  },
-  {
-    label: "Settings",
-    items: [{ to: "/core/organization", label: "Organization", icon: Settings }],
   },
 ];
 

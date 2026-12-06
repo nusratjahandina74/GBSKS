@@ -934,7 +934,7 @@ export default function App() {
             <Route path="branches/explorer" element={<CoreSchoolsPage />} />
             <Route path="users" element={<CoreIdentitiesPage />} />
             <Route path="roles" element={<CoreRolesPage />} />
-            <Route path="cms" element={<CoreCmsPage />} />
+            <Route path="cms" element={<CoreCmsPage projectSlug="home" />} />
             <Route path="organization" element={<CoreOrganizationPage />} />
             <Route path="donations" element={<CoreDonationsPage />} />
             <Route path="applications" element={<CoreApplicationsPage />} />

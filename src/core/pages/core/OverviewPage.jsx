@@ -313,11 +313,13 @@ export default function OverviewPage() {
         </SectionCard>
       </div>
 
-      {/* Shortcuts */}
+      {/* Chairman shortcuts — high-level controls only. Project-level CRUD
+          (branches, staff, project CMS) now lives inside each project's own
+          Super Admin console, reached via the Projects switcher. */}
       <div className="grid gap-6 lg:grid-cols-3">
-        <QuickLink to="/core/branches" icon={Building2} title="Manage branches" text="Add or edit branches and enable the projects that run from each." />
-        <QuickLink to="/core/users" icon={Users} title="Create users" text="Provision staff accounts and assign roles across projects." />
-        <QuickLink to="/core/cms" icon={Globe2} title="Update the website" text="Edit the public site content, services, news and causes." />
+        <QuickLink to="/core/donations" icon={HeartHandshake} title="Donations & TrxID" text="Verify bKash/Nagad donations and update donor impact." />
+        <QuickLink to="/core/applications" icon={ClipboardList} title="Applications" text="Review admissions, enrolments and appointments." />
+        <QuickLink to="/core/cms" icon={Globe2} title="Main Website CMS" text="Edit the public GBSKS landing page, gallery, blog, causes and footer." />
       </div>
 
       <p className="mt-6 text-xs text-muted-foreground flex items-center gap-1.5">
