@@ -11,6 +11,7 @@ import { Badge } from "../../../components/ui/badge";
 import { Input } from "../../../components/ui/input";
 import { Loading, FormField, Textarea, Modal, useToast } from "../../components/common.jsx";
 import pub from "../../api/publicApi.js";
+import { appUrl } from "../../api/crossApp.js";
 import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
 import { useLang } from "../../context/LanguageContext.jsx";
 
@@ -40,9 +41,15 @@ const IMPACT_ACCENTS = [
   "text-rose-600 dark:text-rose-400",
 ];
 
+// The School programme lives in its own standalone app, so its links always
+// jump straight to the live School URL (VITE_SCHOOL_URL, trailing slash
+// trimmed) — never an internal /school route.
+const SCHOOL_URL = appUrl("school");
+const isExternalHref = (href) => /^(https?:)?\/\//i.test(String(href || "").trim());
+
 // The three flagship programmes — each links to its own dedicated landing page.
 const PROGRAMMES = [
-  { key: "school", to: "/school", icon: GraduationCap, labelKey: "prog.school", descKey: "prog.school.desc" },
+  { key: "school", to: SCHOOL_URL, icon: GraduationCap, labelKey: "prog.school", descKey: "prog.school.desc", external: true },
   { key: "training", to: "/site/training", icon: Briefcase, labelKey: "prog.training", descKey: "prog.training.desc" },
   { key: "medical", to: "/site/medical", icon: Stethoscope, labelKey: "prog.medical", descKey: "prog.medical.desc" },
 ];
@@ -187,7 +194,9 @@ export default function HomePage() {
                 <h3 className="font-semibold text-lg">{t(p.labelKey)}</h3>
                 <p className="text-sm text-muted-foreground mt-2 flex-1">{programmeDesc(p.key, p.descKey)}</p>
                 <Button asChild className="mt-5 bg-emerald-600 text-white hover:bg-emerald-700">
-                  <Link to={p.to}>{t("home.viewProject")} <ArrowRight className="h-4 w-4" /></Link>
+                  {p.external
+                    ? <a href={p.to}>{t("home.viewProject")} <ArrowRight className="h-4 w-4" /></a>
+                    : <Link to={p.to}>{t("home.viewProject")} <ArrowRight className="h-4 w-4" /></Link>}
                 </Button>
               </Card>
             ))}
@@ -302,14 +311,16 @@ function feeOf(course, money) {
   return money ? money(fee) : `৳ ${Number(fee).toLocaleString("en-US")}`;
 }
 
-// Dedicated landing pages for the three programmes.
-const PROGRAMME_LANDING = { school: "/school", training: "/site/training", medical: "/site/medical" };
+// Dedicated landing pages for the three programmes. The School project is its
+// own standalone app, so its entry is the external live URL.
+const PROGRAMME_LANDING = { school: SCHOOL_URL, training: "/site/training", medical: "/site/medical" };
 
-// Resolve a CMS-authored link to a real in-app route:
+// Resolve a CMS-authored link to a real route:
 //   • external URLs and links already targeting a top-level app route
-//     (/site, /school, /verify) are returned unchanged;
+//     (/site, /verify) are returned unchanged;
 //   • legacy programme links (/projects/school|training|medical) are mapped to
 //     the dedicated landing pages;
+//   • any /school link jumps straight to the live School app;
 //   • everything else is treated as relative to the public site (/site/...).
 export function cmsLink(link, fallback = "/site") {
   if (!link) return fallback;
@@ -317,7 +328,8 @@ export function cmsLink(link, fallback = "/site") {
   if (/^(https?:)?\/\//i.test(l)) return l;
   const m = l.match(/^\/?projects\/(school|training|medical)(\/)?$/i);
   if (m) return PROGRAMME_LANDING[m[1].toLowerCase()];
-  if (/^\/(site|school|verify)(\/|$|\?)/.test(l)) return l;
+  if (/^\/school(\/|$|\?)/.test(l)) return SCHOOL_URL;
+  if (/^\/(site|verify)(\/|$|\?)/.test(l)) return l;
   return `/site${l.startsWith("/") ? l : `/${l}`}`;
 }
 
@@ -460,7 +472,11 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
                 {it.label && <Badge variant="secondary" className="mt-3">{it.label}</Badge>}
               </Card>
             );
-            return it.link ? <Link key={i} to={cmsLink(it.link)}>{body}</Link> : <div key={i}>{body}</div>;
+            return it.link
+              ? (isExternalHref(cmsLink(it.link))
+                  ? <a key={i} href={cmsLink(it.link)}>{body}</a>
+                  : <Link key={i} to={cmsLink(it.link)}>{body}</Link>)
+              : <div key={i}>{body}</div>;
           })}
         </div>
       </Section>
@@ -504,11 +520,14 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
           {section.subtitle && <p className="opacity-80 mt-2">{section.subtitle}</p>}
           {section.body && <p className="opacity-70 mt-2 max-w-2xl mx-auto">{section.body}</p>}
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            {buttons.map((b, i) => (
-              <Button key={i} asChild size="lg" className={i === 0 ? "bg-amber-500 hover:bg-amber-400 text-slate-900" : "bg-emerald-600 hover:bg-emerald-700 text-white"}>
-                <Link to={cmsLink(b.link, "/site/donate")}>{b.title}</Link>
-              </Button>
-            ))}
+            {buttons.map((b, i) => {
+              const href = cmsLink(b.link, "/site/donate");
+              return (
+                <Button key={i} asChild size="lg" className={i === 0 ? "bg-amber-500 hover:bg-amber-400 text-slate-900" : "bg-emerald-600 hover:bg-emerald-700 text-white"}>
+                  {isExternalHref(href) ? <a href={href}>{b.title}</a> : <Link to={href}>{b.title}</Link>}
+                </Button>
+              );
+            })}
           </div>
         </div>
       </section>

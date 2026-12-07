@@ -7,7 +7,6 @@ import SchoolAdminDashboard from "./pages/SchoolAdminDashboard";
 import TeacherDashboard from "./pages/TeacherDashboard";
 import StudentDashboard from "./pages/StudentDashboard";
 import StaffDashboard from "./pages/StaffDashboard";
-import LandingPage from "./pages/LandingPage";
 import NoticeList from "./pages/NoticeList";
 import PaymentSandboxComplete from "./pages/PaymentSandboxComplete";
 import PaymentResult from "./pages/PaymentResult";
@@ -161,6 +160,20 @@ export const AuthContext = createContext();
 // training -> /site/training, medical -> /site/medical).
 const HOME_PATH = import.meta.env.VITE_HOME_PATH || "/site";
 
+// The School project is its own standalone app. Its live URL is VITE_SCHOOL_URL
+// (trailing slash trimmed); /school is no longer an internal page — it forwards
+// straight there.
+const SCHOOL_URL = String(import.meta.env.VITE_SCHOOL_URL || "").trim().replace(/\/+$/, "");
+
+// Visiting the retired internal /school route performs an immediate full-page
+// redirect to the live School app.
+function SchoolRedirect() {
+  useEffect(() => {
+    window.location.replace(SCHOOL_URL || "/site");
+  }, []);
+  return null;
+}
+
 function RequireAuth({ children }) {
   if (!isLoggedIn()) return <Navigate to="/login" replace />;
   return children;
@@ -254,10 +267,10 @@ export default function App() {
           {/* Root → GBSKS unified public website. The public site is now the
               default landing experience for everyone (admins, staff, teachers,
               doctors, trainers, students and visitors); its top nav carries a
-              prominent Login button. The legacy School Management System
-              landing page is preserved untouched at /school. */}
+              prominent Login button. The School project lives in its own
+              standalone app, so /school immediately redirects to VITE_SCHOOL_URL. */}
           <Route path="/" element={<Navigate to={HOME_PATH} replace />} />
-          <Route path="/school" element={<LandingPage />} />
+          <Route path="/school" element={<SchoolRedirect />} />
           {/* Cross-app single sign-on hand-off landing (see core/api/crossApp.js). */}
           <Route path="/sso" element={<SsoLandingPage />} />
 

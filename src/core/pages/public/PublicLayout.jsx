@@ -6,7 +6,7 @@ import {
 import { cn } from "../../../lib/utils";
 import ThemeToggle from "../../../components/ThemeToggle";
 import pub from "../../api/publicApi.js";
-import { crossAppUrl, isSameApp } from "../../api/crossApp.js";
+import { crossAppUrl, isSameApp, appUrl } from "../../api/crossApp.js";
 import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
 import { useLang, LanguageToggle } from "../../context/LanguageContext.jsx";
 
@@ -43,12 +43,16 @@ export default function PublicLayout() {
 
   const enabled = new Set(projects.map((p) => p.key));
   const programmeKeys = PROGRAMME_KEYS.filter((k) => projects.length === 0 || enabled.has(k));
-  const programmeLinks = programmeKeys.map((k) => ({
-    key: k,
-    label: t(PROJECT_LABEL_KEY[k]),
-    href: crossAppUrl(k, PROJECT_PATH[k]),
-    external: !isSameApp(k),
-  }));
+  const programmeLinks = programmeKeys.map((k) => {
+    // The School project is its own standalone app: always open it directly on
+    // its live URL (VITE_SCHOOL_URL) — never an internal /school route and
+    // never via the Core SSO hand-off (the school app has no /sso page).
+    if (k === "school") {
+      const base = appUrl("school");
+      return { key: k, label: t(PROJECT_LABEL_KEY[k]), href: base || PROJECT_PATH[k], external: Boolean(base) };
+    }
+    return { key: k, label: t(PROJECT_LABEL_KEY[k]), href: crossAppUrl(k, PROJECT_PATH[k]), external: !isSameApp(k) };
+  });
 
   // Context-aware login: each programme landing page opens its own dedicated
   // login portal. The main website uses the Core login (Super Admin / Branch
@@ -75,12 +79,14 @@ export default function PublicLayout() {
   const copyright = footer.copyright || `© ${new Date().getFullYear()} ${org.name || "GBSKS"}. All rights reserved.`;
   const showSocial = footer.showSocial !== false;
 
-  // Resolve a CMS quick-link to a real in-app route (or an external URL).
+  // Resolve a CMS quick-link to a real route (or an external URL). A /school
+  // quick-link always jumps straight to the live School app.
   const resolveLink = (link) => {
     const l = String(link || "").trim();
     if (!l) return "/site";
     if (/^(https?:)?\/\//i.test(l)) return l;
-    if (/^\/(site|school|verify)(\/|$|\?)/.test(l)) return l;
+    if (/^\/school(\/|$|\?)/.test(l)) return appUrl("school") || "/site";
+    if (/^\/(site|verify)(\/|$|\?)/.test(l)) return l;
     return `/site${l.startsWith("/") ? l : `/${l}`}`;
   };
   const isExternal = (link) => /^(https?:)?\/\//i.test(String(link || "").trim());
@@ -249,13 +255,16 @@ export default function PublicLayout() {
           <div>
             <h4 className="font-semibold text-white mb-3">{t("footer.quickLinks")}</h4>
             <ul className="space-y-2 text-sm">
-              {quickLinks.map((l, i) => (
-                <li key={`${l.link}-${i}`}>
-                  {isExternal(l.link)
-                    ? <a href={l.link} target="_blank" rel="noreferrer" className="hover:text-white">{l.label}</a>
-                    : <Link to={resolveLink(l.link)} className="hover:text-white">{l.label}</Link>}
-                </li>
-              ))}
+              {quickLinks.map((l, i) => {
+                const href = resolveLink(l.link);
+                return (
+                  <li key={`${l.link}-${i}`}>
+                    {isExternal(href)
+                      ? <a href={href} target="_blank" rel="noreferrer" className="hover:text-white">{l.label}</a>
+                      : <Link to={href} className="hover:text-white">{l.label}</Link>}
+                  </li>
+                );
+              })}
             </ul>
           </div>
 

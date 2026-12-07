@@ -14,6 +14,7 @@ import { PageHeader, StatCard, SectionCard, Loading, EmptyState, StatusBadge, Se
 import { api } from "../../api/crud.js";
 import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
 import { getCoreUser } from "../../api/coreClient.js";
+import { appUrl } from "../../api/crossApp.js";
 
 // ---------------------------------------------------------------------------
 // Super Admin home. One request (/analytics/dashboard) fans out across core,
@@ -26,6 +27,11 @@ const MONTH_LABEL = (key) => {
   const d = new Date(`${key}-01T00:00:00`);
   return Number.isNaN(d.getTime()) ? key : d.toLocaleString("en", { month: "short" });
 };
+
+// The School project is its own standalone app, so its dashboard link opens the
+// live School site (VITE_SCHOOL_URL) rather than an internal route.
+const SCHOOL_URL = appUrl("school") || "/core/schools";
+const isExternalHref = (href) => /^(https?:)?\/\//i.test(String(href || "").trim());
 
 export default function OverviewPage() {
   const toast = useToast();
@@ -110,7 +116,7 @@ export default function OverviewPage() {
           title="School Project"
           icon={School}
           accent="text-amber-600"
-          to="/core/schools"
+          to={SCHOOL_URL}
           rows={[
             ["Total Schools / Branches", blocks.school?.schools],
             ["Total Students", blocks.school?.students],
@@ -353,9 +359,13 @@ function ProjectBlock({ title, icon: Icon, accent = "text-primary", to, rows = [
         <Icon className={`h-4 w-4 ${accent}`} />
         <h3 className="font-semibold text-sm">{title}</h3>
         {to && (
-          <Link to={to} className="ml-auto text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
-            Open <ArrowRight className="h-3 w-3" />
-          </Link>
+          isExternalHref(to)
+            ? <a href={to} className="ml-auto text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
+                Open <ArrowRight className="h-3 w-3" />
+              </a>
+            : <Link to={to} className="ml-auto text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
+                Open <ArrowRight className="h-3 w-3" />
+              </Link>
         )}
       </div>
       <div className="flex-1 divide-y">
