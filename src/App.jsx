@@ -86,8 +86,6 @@ import PublicLayout from "./core/pages/public/PublicLayout.jsx";
 import PublicHomePage from "./core/pages/public/HomePage.jsx";
 import SsoLandingPage from "./core/pages/public/SsoLandingPage.jsx";
 import PublicProjectsPage from "./core/pages/public/ProjectsPage.jsx";
-import TrainingLandingPage from "./core/pages/public/TrainingLandingPage.jsx";
-import MedicalLandingPage from "./core/pages/public/MedicalLandingPage.jsx";
 import PublicBranchesPage from "./core/pages/public/BranchesPage.jsx";
 import { CoursesPage as PublicCoursesPage, CourseDetailPage as PublicCourseDetailPage } from "./core/pages/public/CoursesPage.jsx";
 import PublicDoctorsPage from "./core/pages/public/DoctorsPage.jsx";
@@ -160,17 +158,21 @@ export const AuthContext = createContext();
 // training -> /site/training, medical -> /site/medical).
 const HOME_PATH = import.meta.env.VITE_HOME_PATH || "/site";
 
-// The School project is its own standalone app. Its live URL is VITE_SCHOOL_URL
-// (trailing slash trimmed); /school is no longer an internal page — it forwards
-// straight there.
-const SCHOOL_URL = String(import.meta.env.VITE_SCHOOL_URL || "").trim().replace(/\/+$/, "");
+// Each project is its own standalone app. Their live URLs come from
+// VITE_SCHOOL_URL / VITE_TRAINING_URL / VITE_MEDICAL_URL (trailing slash
+// trimmed). The matching internal routes below are retired and forward straight
+// to these URLs.
+const extUrl = (v) => String(v || "").trim().replace(/\/+$/, "");
+const SCHOOL_URL = extUrl(import.meta.env.VITE_SCHOOL_URL);
+const TRAINING_URL = extUrl(import.meta.env.VITE_TRAINING_URL);
+const MEDICAL_URL = extUrl(import.meta.env.VITE_MEDICAL_URL);
 
-// Visiting the retired internal /school route performs an immediate full-page
-// redirect to the live School app.
-function SchoolRedirect() {
+// Visiting a retired internal project route performs an immediate full-page
+// redirect to that project's live standalone app.
+function ExternalRedirect({ to }) {
   useEffect(() => {
-    window.location.replace(SCHOOL_URL || "/site");
-  }, []);
+    window.location.replace(to || "/site");
+  }, [to]);
   return null;
 }
 
@@ -267,10 +269,13 @@ export default function App() {
           {/* Root → GBSKS unified public website. The public site is now the
               default landing experience for everyone (admins, staff, teachers,
               doctors, trainers, students and visitors); its top nav carries a
-              prominent Login button. The School project lives in its own
-              standalone app, so /school immediately redirects to VITE_SCHOOL_URL. */}
+              prominent Login button. Each project lives in its own standalone
+              app, so the retired internal routes immediately redirect to their
+              live URLs. */}
           <Route path="/" element={<Navigate to={HOME_PATH} replace />} />
-          <Route path="/school" element={<SchoolRedirect />} />
+          <Route path="/school" element={<ExternalRedirect to={SCHOOL_URL} />} />
+          <Route path="/site/training" element={<ExternalRedirect to={TRAINING_URL} />} />
+          <Route path="/site/medical" element={<ExternalRedirect to={MEDICAL_URL} />} />
           {/* Cross-app single sign-on hand-off landing (see core/api/crossApp.js). */}
           <Route path="/sso" element={<SsoLandingPage />} />
 
@@ -909,8 +914,6 @@ export default function App() {
           <Route path="/site" element={<PublicLayout />}>
             <Route index element={<PublicHomePage />} />
             <Route path="projects/:key" element={<PublicProjectsPage />} />
-            <Route path="training" element={<TrainingLandingPage />} />
-            <Route path="medical" element={<MedicalLandingPage />} />
             <Route path="branches" element={<PublicBranchesPage />} />
             <Route path="courses" element={<PublicCoursesPage />} />
             <Route path="courses/:id" element={<PublicCourseDetailPage />} />

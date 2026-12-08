@@ -6,7 +6,7 @@ import {
 import { cn } from "../../../lib/utils";
 import ThemeToggle from "../../../components/ThemeToggle";
 import pub from "../../api/publicApi.js";
-import { crossAppUrl, isSameApp, appUrl } from "../../api/crossApp.js";
+import { appUrl } from "../../api/crossApp.js";
 import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
 import { useLang, LanguageToggle } from "../../context/LanguageContext.jsx";
 
@@ -23,9 +23,8 @@ import { useLang, LanguageToggle } from "../../context/LanguageContext.jsx";
 const PROGRAMME_KEYS = ["school", "training", "medical"];
 const PROJECT_LABEL_KEY = { school: "prog.school", training: "prog.training", medical: "prog.medical" };
 // Each programme is its OWN standalone app. On the GBSKS website these links
-// jump to that app's URL (carrying an SSO hand-off when the Super Admin is
-// signed in); inside a programme app the link stays in-app. The target "/" is
-// that app's root, which redirects to its dedicated landing page.
+// open that app's live URL directly (VITE_*_URL). The target "/" is used only
+// as a fallback when an app's URL is not configured.
 const PROJECT_PATH = { school: "/", training: "/", medical: "/" };
 
 export default function PublicLayout() {
@@ -44,14 +43,11 @@ export default function PublicLayout() {
   const enabled = new Set(projects.map((p) => p.key));
   const programmeKeys = PROGRAMME_KEYS.filter((k) => projects.length === 0 || enabled.has(k));
   const programmeLinks = programmeKeys.map((k) => {
-    // The School project is its own standalone app: always open it directly on
-    // its live URL (VITE_SCHOOL_URL) — never an internal /school route and
-    // never via the Core SSO hand-off (the school app has no /sso page).
-    if (k === "school") {
-      const base = appUrl("school");
-      return { key: k, label: t(PROJECT_LABEL_KEY[k]), href: base || PROJECT_PATH[k], external: Boolean(base) };
-    }
-    return { key: k, label: t(PROJECT_LABEL_KEY[k]), href: crossAppUrl(k, PROJECT_PATH[k]), external: !isSameApp(k) };
+    // Each programme is its own standalone app: always open it directly on its
+    // live URL (VITE_*_URL) — never an internal /site/... or /school route and
+    // never via the Core SSO hand-off.
+    const base = appUrl(k);
+    return { key: k, label: t(PROJECT_LABEL_KEY[k]), href: base || PROJECT_PATH[k], external: Boolean(base) };
   });
 
   // Context-aware login: each programme landing page opens its own dedicated
@@ -79,13 +75,15 @@ export default function PublicLayout() {
   const copyright = footer.copyright || `© ${new Date().getFullYear()} ${org.name || "GBSKS"}. All rights reserved.`;
   const showSocial = footer.showSocial !== false;
 
-  // Resolve a CMS quick-link to a real route (or an external URL). A /school
-  // quick-link always jumps straight to the live School app.
+  // Resolve a CMS quick-link to a real route (or an external URL). /school and
+  // /site/training|medical quick-links always jump to the live project apps.
   const resolveLink = (link) => {
     const l = String(link || "").trim();
     if (!l) return "/site";
     if (/^(https?:)?\/\//i.test(l)) return l;
     if (/^\/school(\/|$|\?)/.test(l)) return appUrl("school") || "/site";
+    if (/^\/site\/training(\/|$|\?)/.test(l)) return appUrl("training") || "/site";
+    if (/^\/site\/medical(\/|$|\?)/.test(l)) return appUrl("medical") || "/site";
     if (/^\/(site|verify)(\/|$|\?)/.test(l)) return l;
     return `/site${l.startsWith("/") ? l : `/${l}`}`;
   };

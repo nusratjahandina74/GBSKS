@@ -41,17 +41,19 @@ const IMPACT_ACCENTS = [
   "text-rose-600 dark:text-rose-400",
 ];
 
-// The School programme lives in its own standalone app, so its links always
-// jump straight to the live School URL (VITE_SCHOOL_URL, trailing slash
-// trimmed) — never an internal /school route.
+// Each programme lives in its own standalone app, so its links always jump
+// straight to that app's live URL (VITE_*_URL, trailing slash trimmed) — never
+// an internal /school or /site/training|medical route.
 const SCHOOL_URL = appUrl("school");
+const TRAINING_URL = appUrl("training");
+const MEDICAL_URL = appUrl("medical");
 const isExternalHref = (href) => /^(https?:)?\/\//i.test(String(href || "").trim());
 
-// The three flagship programmes — each links to its own dedicated landing page.
+// The three flagship programmes — each opens its own dedicated live app.
 const PROGRAMMES = [
   { key: "school", to: SCHOOL_URL, icon: GraduationCap, labelKey: "prog.school", descKey: "prog.school.desc", external: true },
-  { key: "training", to: "/site/training", icon: Briefcase, labelKey: "prog.training", descKey: "prog.training.desc" },
-  { key: "medical", to: "/site/medical", icon: Stethoscope, labelKey: "prog.medical", descKey: "prog.medical.desc" },
+  { key: "training", to: TRAINING_URL, icon: Briefcase, labelKey: "prog.training", descKey: "prog.training.desc", external: true },
+  { key: "medical", to: MEDICAL_URL, icon: Stethoscope, labelKey: "prog.medical", descKey: "prog.medical.desc", external: true },
 ];
 
 export default function HomePage() {
@@ -311,16 +313,14 @@ function feeOf(course, money) {
   return money ? money(fee) : `৳ ${Number(fee).toLocaleString("en-US")}`;
 }
 
-// Dedicated landing pages for the three programmes. The School project is its
-// own standalone app, so its entry is the external live URL.
-const PROGRAMME_LANDING = { school: SCHOOL_URL, training: "/site/training", medical: "/site/medical" };
+// Live landing URLs for the three programmes (each is its own standalone app).
+const PROGRAMME_LANDING = { school: SCHOOL_URL, training: TRAINING_URL, medical: MEDICAL_URL };
 
 // Resolve a CMS-authored link to a real route:
-//   • external URLs and links already targeting a top-level app route
-//     (/site, /verify) are returned unchanged;
-//   • legacy programme links (/projects/school|training|medical) are mapped to
-//     the dedicated landing pages;
-//   • any /school link jumps straight to the live School app;
+//   • external URLs are returned unchanged;
+//   • legacy programme links (/projects/school|training|medical) and the retired
+//     /school and /site/training|medical routes jump to the live app URLs;
+//   • other /site and /verify links are returned unchanged;
 //   • everything else is treated as relative to the public site (/site/...).
 export function cmsLink(link, fallback = "/site") {
   if (!link) return fallback;
@@ -329,6 +329,8 @@ export function cmsLink(link, fallback = "/site") {
   const m = l.match(/^\/?projects\/(school|training|medical)(\/)?$/i);
   if (m) return PROGRAMME_LANDING[m[1].toLowerCase()];
   if (/^\/school(\/|$|\?)/.test(l)) return SCHOOL_URL;
+  if (/^\/site\/training(\/|$|\?)/.test(l)) return TRAINING_URL;
+  if (/^\/site\/medical(\/|$|\?)/.test(l)) return MEDICAL_URL;
   if (/^\/(site|verify)(\/|$|\?)/.test(l)) return l;
   return `/site${l.startsWith("/") ? l : `/${l}`}`;
 }

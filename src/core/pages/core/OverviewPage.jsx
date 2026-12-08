@@ -28,9 +28,11 @@ const MONTH_LABEL = (key) => {
   return Number.isNaN(d.getTime()) ? key : d.toLocaleString("en", { month: "short" });
 };
 
-// The School project is its own standalone app, so its dashboard link opens the
-// live School site (VITE_SCHOOL_URL) rather than an internal route.
+// Each project is its own standalone app, so its dashboard link opens that
+// project's live site (VITE_*_URL) rather than an internal route.
 const SCHOOL_URL = appUrl("school") || "/core/schools";
+const TRAINING_URL = appUrl("training") || "/training";
+const MEDICAL_URL = appUrl("medical") || "/medical";
 const isExternalHref = (href) => /^(https?:)?\/\//i.test(String(href || "").trim());
 
 export default function OverviewPage() {
@@ -130,7 +132,7 @@ export default function OverviewPage() {
           title="PHCTP Training"
           icon={GraduationCap}
           accent="text-emerald-600"
-          to="/training"
+          to={TRAINING_URL}
           rows={[
             ["Total Courses", blocks.training?.courses],
             ["Active Batches", blocks.training?.activeBatches],
@@ -143,7 +145,7 @@ export default function OverviewPage() {
           title="Primary Health Care"
           icon={HeartPulse}
           accent="text-rose-600"
-          to="/medical"
+          to={MEDICAL_URL}
           rows={[
             ["Total Patients", blocks.medical?.patients],
             ["Today's Appointments", blocks.medical?.todayAppointments],
