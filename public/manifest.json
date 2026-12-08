@@ -1,0 +1,32 @@
+{
+  "name": "GBSKS — Glory Bandhu Protim Samaj Kallayan Sangstha",
+  "short_name": "GBSKS",
+  "description": "Official website and management portal of GBSKS — education, vocational training and primary health care for communities across Bangladesh.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "categories": ["education", "health", "nonprofit"],
+  "icons": [
+    {
+      "src": "/assets/GBSKS_Logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/GBSKS_Logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/GBSKS_Logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

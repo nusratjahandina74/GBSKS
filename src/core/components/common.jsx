@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import { Loader2, Inbox, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { Card } from "../../components/ui/card";
@@ -257,12 +258,20 @@ export function Modal({ open, onClose, title, description, children, footer, siz
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose?.()}>
       <DialogContent className={cn(width, "max-h-[90vh] overflow-y-auto")}>
-        <DialogHeader>
-          {title && <DialogTitle>{title}</DialogTitle>}
-          {description && <DialogDescription>{description}</DialogDescription>}
-        </DialogHeader>
-        <div>{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t pt-4">{footer}</div>}
+        {/* Smooth framer-motion entrance for the modal body (runs each time the
+            dialog opens, so no modal ever appears abruptly/static). */}
+        <motion.div
+          initial={{ opacity: 0, y: 14, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.22, ease: "easeOut" }}
+        >
+          <DialogHeader>
+            {title && <DialogTitle>{title}</DialogTitle>}
+            {description && <DialogDescription>{description}</DialogDescription>}
+          </DialogHeader>
+          <div>{children}</div>
+          {footer && <div className="flex justify-end gap-2 border-t pt-4">{footer}</div>}
+        </motion.div>
       </DialogContent>
     </Dialog>
   );
