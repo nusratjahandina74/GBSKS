@@ -192,7 +192,8 @@ export function AboutSlider({ images = [] }) {
 // --- About block -----------------------------------------------------------
 // Story + Mission/Vision + leadership message + the image slider. One source
 // (GET /api/public/about) feeds both the home section and /site/about.
-export function AboutBlock({ about = {} }) {
+export function AboutBlock({ about: aboutProp = {} }) {
+  const about = aboutProp || {};
   const images = (about.images || []).filter((i) => i && i.image);
   const hasMission = Boolean(about.missionText || about.missionTitle);
   const hasVision = Boolean(about.visionText || about.visionTitle);
@@ -439,7 +440,11 @@ export default function HomePage() {
     );
   }
 
-  const { organization: org = {}, page = {}, stats = {}, services = [], news = [], stories = [], impactCounters = [], about = {}, gallery = [] } = data;
+  const { organization: org = {}, page = {}, stats = {}, services = [], news = [], stories = [], impactCounters = [], about: aboutRaw = null, gallery: galleryRaw = null } = data;
+  // The API returns `about: null` / `gallery: null` until content exists, so
+  // normalize both to safe empty values before anything reads them.
+  const about = aboutRaw || {};
+  const gallery = Array.isArray(galleryRaw) ? galleryRaw : [];
   const hero = page.hero || {};
 
   // Hero slides: prefer the CMS slider (capped at 5 background images), else
@@ -451,7 +456,8 @@ export default function HomePage() {
 
   // About content — use the CMS singleton when populated, else fall back to the
   // org profile's short "about" text so the section is never empty.
-  const aboutBlock = (about && (about.story || about.missionText || about.visionText || about.leadershipMessage || (about.images || []).length))
+  const hasAbout = Boolean(about.story || about.missionText || about.visionText || about.leadershipMessage || (about.images || []).length);
+  const aboutBlock = hasAbout
     ? about
     : { heading: about.heading || "About GBSKS", subheading: about.subheading, story: org.about };
 

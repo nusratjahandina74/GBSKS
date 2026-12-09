@@ -26,10 +26,12 @@ export default function AboutPage() {
 
   if (loading) return <Loading label="Loading…" />;
 
+  // `about` may be null before any content is saved — normalize and use safe
+  // optional chaining so the page never throws.
   const safe = about || {};
-  const content = (safe.story || safe.missionText || safe.visionText || safe.leadershipMessage || (safe.images || []).length)
+  const content = (safe.story || safe.missionText || safe.visionText || safe.leadershipMessage || (safe.images?.length || 0))
     ? safe
-    : { heading: safe.heading || "About GBSKS", subheading: safe.subheading, story: org.about };
+    : { heading: safe.heading || "About GBSKS", subheading: safe.subheading, story: org?.about };
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12">

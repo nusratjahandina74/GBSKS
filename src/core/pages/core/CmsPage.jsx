@@ -532,8 +532,10 @@ function AboutEditor() {
   useEffect(() => {
     api.about.get()
       .then((res) => {
-        const a = res.about || {};
-        setForm({ ...ABOUT_EMPTY, ...a, images: Array.isArray(a.images) ? a.images.slice(0, ABOUT_MAX_IMAGES) : [] });
+        // `about` is null until the first save — fall back to an empty object so
+        // the form (and its images array) always has safe defaults.
+        const a = res?.about || {};
+        setForm({ ...ABOUT_EMPTY, ...a, images: Array.isArray(a?.images) ? a.images.slice(0, ABOUT_MAX_IMAGES) : [] });
       })
       .catch(() => toast.error("Could not load the About content."))
       .finally(() => setLoading(false));
