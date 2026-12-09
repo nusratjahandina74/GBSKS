@@ -130,13 +130,14 @@ export default function PublicLayout() {
       <header className="sticky top-0 z-40 bg-slate-900 text-white border-b border-white/10">
         <div className="mx-auto max-w-7xl px-4 h-16 flex items-center gap-3">
           <Link to="/site" className="flex items-center gap-2 min-w-0">
-            <div className="h-9 w-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold shrink-0">
-              {org.shortName?.slice(0, 2) || "GB"}
-            </div>
-            <div className="leading-tight min-w-0">
-              <div className="font-bold truncate text-white">{org.shortName || "GBSKS"}</div>
-              <div className="text-[11px] text-slate-300 truncate max-w-[14rem]">{org.name}</div>
-            </div>
+            {org.logoUrl ? (
+              <img src={org.logoUrl} alt={org.shortName || "GBSKS"} className="h-9 w-9 rounded-full object-cover overflow-hidden shrink-0" />
+            ) : (
+              <div className="h-9 w-9 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold shrink-0 overflow-hidden">
+                {org.shortName?.slice(0, 2) || "GB"}
+              </div>
+            )}
+            <div className="font-bold truncate text-white">{org.shortName || "GBSKS"}</div>
           </Link>
 
           {/* Center links */}
@@ -227,9 +228,13 @@ export default function PublicLayout() {
         <div className="mx-auto max-w-7xl px-4 py-12 grid gap-8 md:grid-cols-4">
           <div className="md:col-span-1">
             <div className="flex items-center gap-2 mb-3">
-              <div className="h-9 w-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold">
-                {org.shortName?.slice(0, 2) || "GB"}
-              </div>
+              {org.logoUrl ? (
+                <img src={org.logoUrl} alt={org.shortName || "GBSKS"} className="h-9 w-9 rounded-full object-cover overflow-hidden shrink-0" />
+              ) : (
+                <div className="h-9 w-9 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold shrink-0 overflow-hidden">
+                  {org.shortName?.slice(0, 2) || "GB"}
+                </div>
+              )}
               <span className="font-bold text-white">{org.shortName || "GBSKS"}</span>
             </div>
             {footerAbout && <p className="text-sm leading-relaxed">{footerAbout}</p>}
