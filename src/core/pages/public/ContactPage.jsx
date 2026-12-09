@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Phone, PhoneCall, Mail, MapPin, Send, CheckCircle2, Globe, MessageCircle, Building2 } from "lucide-react";
+import { Phone, PhoneCall, Mail, MapPin, Send, CheckCircle2, Globe, MessageCircle, Building2, Clock, Navigation } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { Input } from "../../../components/ui/input";
@@ -9,8 +9,9 @@ import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
 
 // ---------------------------------------------------------------------------
 // Contact page — the org's live contact details (Address, Phone, Email,
-// WhatsApp, Hotline, Website — all synced from the CMS "Footer & Contact" tab)
-// rendered as styled contact cards, alongside a message form and branch finder.
+// WhatsApp, Hotline, Website, Map link, Office hours — all synced from the CMS
+// "Contact Page" tab) rendered as styled contact cards, alongside a message
+// form and branch finder.
 // ---------------------------------------------------------------------------
 
 const empty = { name: "", email: "", phone: "", subject: "", message: "", branchId: "" };
@@ -28,7 +29,9 @@ const waHref = (value) => {
 };
 
 export default function ContactPage() {
-  const { org, phone: fmtPhone } = useOrgConfig();
+  const { org: orgCtx, phone: fmtPhone } = useOrgConfig();
+  // The org profile may be empty/null on a cold load — never let it crash.
+  const org = orgCtx || {};
   const toast = useToast();
   const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -71,6 +74,8 @@ export default function ContactPage() {
     org.email && { key: "email", icon: Mail, label: "Email", value: org.email, href: `mailto:${org.email}` },
     (org.whatsapp || org.hotline) && { key: "whatsapp", icon: MessageCircle, label: "WhatsApp", value: org.whatsapp || org.hotline, href: wa },
     org.website && { key: "website", icon: Globe, label: "Website", value: org.website, href: /^https?:/i.test(org.website) ? org.website : `https://${org.website}` },
+    org.officeHours && { key: "hours", icon: Clock, label: "Office hours", value: org.officeHours },
+    org.mapLink && { key: "map", icon: Navigation, label: "Location", value: "Open in Google Maps", href: /^https?:/i.test(org.mapLink) ? org.mapLink : `https://${org.mapLink}` },
   ].filter(Boolean);
 
   return (
@@ -80,7 +85,7 @@ export default function ContactPage() {
         <p className="text-muted-foreground mt-1">We'd love to hear from you — reach us or drop a message below.</p>
       </div>
 
-      {/* Contact detail cards — always in sync with the CMS Footer & Contact tab. */}
+      {/* Contact detail cards — always in sync with the CMS Contact Page tab. */}
       {cards.length > 0 && (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 mb-10">
           {cards.map((c) => {
