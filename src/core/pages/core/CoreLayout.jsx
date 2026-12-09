@@ -1,7 +1,7 @@
 import { Outlet } from "react-router-dom";
 import {
   LayoutDashboard, Globe2, HeartHandshake, ClipboardList, Mail, Settings,
-  School, GraduationCap, Stethoscope, ExternalLink,
+  School, GraduationCap, Stethoscope, ExternalLink, Building2,
 } from "lucide-react";
 import PortalLayout from "../../layouts/PortalLayout.jsx";
 import { moduleUrl } from "../../api/crossApp.js";
@@ -37,6 +37,7 @@ export const CORE_NAV_GROUPS = [
     items: [
       { to: "/core/cms?slug=home", label: "Main GBSKS Page", icon: Globe2 },
       { to: "/core/organization", label: "Brand & Footer", icon: Settings },
+      { to: "/core/branches", label: "Branches", icon: Building2 },
     ],
   },
   {
