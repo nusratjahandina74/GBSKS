@@ -87,6 +87,8 @@ import PublicHomePage from "./core/pages/public/HomePage.jsx";
 import SsoLandingPage from "./core/pages/public/SsoLandingPage.jsx";
 import PublicProjectsPage from "./core/pages/public/ProjectsPage.jsx";
 import PublicBranchesPage from "./core/pages/public/BranchesPage.jsx";
+import PublicAboutPage from "./core/pages/public/AboutPage.jsx";
+import PublicGalleryPage from "./core/pages/public/GalleryPage.jsx";
 import { CoursesPage as PublicCoursesPage, CourseDetailPage as PublicCourseDetailPage } from "./core/pages/public/CoursesPage.jsx";
 import PublicDoctorsPage from "./core/pages/public/DoctorsPage.jsx";
 import PublicDonatePage from "./core/pages/public/DonatePage.jsx";
@@ -915,6 +917,8 @@ export default function App() {
             <Route index element={<PublicHomePage />} />
             <Route path="projects/:key" element={<PublicProjectsPage />} />
             <Route path="branches" element={<PublicBranchesPage />} />
+            <Route path="about" element={<PublicAboutPage />} />
+            <Route path="gallery" element={<PublicGalleryPage />} />
             <Route path="courses" element={<PublicCoursesPage />} />
             <Route path="courses/:id" element={<PublicCourseDetailPage />} />
             <Route path="doctors" element={<PublicDoctorsPage />} />

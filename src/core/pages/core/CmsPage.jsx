@@ -83,6 +83,10 @@ const ITEM_LABELS = {
   link: "Link / video URL", image: "Image",
 };
 
+// Caps enforced by the CMS (matching the public renderers).
+const HERO_MAX_SLIDES = 5;       // hero background images
+const ABOUT_MAX_IMAGES = 10;     // About slider images
+
 const RESOURCES = {
   pages: {
     label: "Pages", resource: () => api.cmsPages, searchable: true, searchKey: "title",
@@ -99,7 +103,7 @@ const RESOURCES = {
       { name: "hero.heading", label: "Hero heading", span: 2 },
       { name: "hero.subheading", label: "Hero subheading", type: "textarea", span: 2 },
       { name: "hero.image", label: "Hero banner image", type: "image", span: 2, hint: "Optional background image shown behind the hero text." },
-      { name: "hero.slides", label: "Hero slides (banner slider)", type: "slides", span: 2, hint: "Add multiple slides for the auto-rotating hero banner — each with its own image, heading and button. Leave empty to use the single hero fields above." },
+      { name: "hero.slides", label: "Hero slides (banner slider)", type: "slides", span: 2, hint: "Add up to 5 background images for the auto-rotating hero banner — each with its own image, heading and button. Leave empty to use the single hero fields above." },
       { name: "hero.ctaLabel", label: "Hero button label" },
       { name: "hero.ctaLink", label: "Hero button link" },
       { name: "sections", label: "Page sections", type: "sections", span: 2, hint: "Add, edit, reorder or remove every block on this landing page." },
@@ -200,10 +204,30 @@ const RESOURCES = {
       { name: "isActive", label: "Active", type: "checkbox" },
     ],
   },
+  gallery: {
+    label: "Gallery", resource: () => api.cmsGallery, searchable: true,
+    columns: [
+      { key: "image", header: "Photo", render: (r) => (r.image ? <img src={r.image} alt="" className="h-10 w-16 rounded object-cover border" /> : <span className="text-xs text-muted-foreground">No image</span>) },
+      { key: "title", header: "Heading", render: (r) => <span className="font-medium">{r.title}</span> },
+      { key: "text", header: "Paragraph", render: (r) => <span className="text-muted-foreground line-clamp-2">{r.text}</span> },
+      { key: "isActive", header: "Status", render: (r) => <StatusBadge status={r.isActive === false ? "inactive" : "active"} /> },
+    ],
+    fields: [
+      { name: "image", label: "Photo", type: "image", span: 2, hint: "Uploaded to Cloudinary — shown on the gallery card and in the lightbox preview." },
+      { name: "title", label: "Heading", required: true, span: 2 },
+      { name: "text", label: "Paragraph", type: "textarea", span: 2 },
+      { name: "order", label: "Order", type: "number" },
+      { name: "isActive", label: "Active", type: "checkbox" },
+    ],
+  },
 };
 
-const TABS = [...Object.keys(RESOURCES), "footercontact"];
-const TAB_LABELS = { ...Object.fromEntries(Object.entries(RESOURCES).map(([k, v]) => [k, v.label])), footercontact: "Footer & Contact" };
+const TABS = [...Object.keys(RESOURCES), "aboutslider", "footercontact"];
+const TAB_LABELS = {
+  ...Object.fromEntries(Object.entries(RESOURCES).map(([k, v]) => [k, v.label])),
+  aboutslider: "About & Slider",
+  footercontact: "Footer & Contact",
+};
 
 const getPath = (obj, path) => path.split(".").reduce((o, k) => (o == null ? undefined : o[k]), obj);
 const setPath = (obj, path, value) => {
@@ -346,7 +370,7 @@ function SectionsEditor({ value, onChange }) {
 function SlidesEditor({ value, onChange }) {
   const slides = Array.isArray(value) ? value : [];
   const set = (i, key, v) => onChange(slides.map((s, j) => (j === i ? { ...s, [key]: v } : s)));
-  const add = () => onChange([...slides, { image: "", heading: "", subheading: "", ctaLabel: "", ctaLink: "" }]);
+  const add = () => { if (slides.length >= HERO_MAX_SLIDES) return; onChange([...slides, { image: "", heading: "", subheading: "", ctaLabel: "", ctaLink: "" }]); };
   const remove = (i) => onChange(slides.filter((_, j) => j !== i));
   const move = (i, dir) => {
     const j = i + dir;
@@ -378,7 +402,9 @@ function SlidesEditor({ value, onChange }) {
           </div>
         </div>
       ))}
-      <Button type="button" variant="outline" size="sm" onClick={add}><Plus className="h-4 w-4" /> Add slide</Button>
+      <Button type="button" variant="outline" size="sm" onClick={add} disabled={slides.length >= HERO_MAX_SLIDES}>
+        <Plus className="h-4 w-4" /> Add slide {slides.length >= HERO_MAX_SLIDES ? `(max ${HERO_MAX_SLIDES})` : ""}
+      </Button>
     </div>
   );
 }
@@ -483,6 +509,121 @@ function FooterContactEditor() {
   );
 }
 
+// ---------------------------------------------------------------------------
+// About & Slider editor. A singleton (one About document) holding the story,
+// mission, vision, leadership message and the multi-image slider (up to 10
+// images). Bound to /core/about, so saving goes live on the home page and
+// /site/about immediately.
+// ---------------------------------------------------------------------------
+const ABOUT_EMPTY = {
+  heading: "", subheading: "", story: "",
+  missionTitle: "Our Mission", missionText: "",
+  visionTitle: "Our Vision", visionText: "",
+  leadershipName: "", leadershipTitle: "", leadershipMessage: "", leadershipPhoto: "",
+  images: [],
+};
+
+function AboutEditor() {
+  const toast = useToast();
+  const [form, setForm] = useState(ABOUT_EMPTY);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    api.about.get()
+      .then((res) => {
+        const a = res.about || {};
+        setForm({ ...ABOUT_EMPTY, ...a, images: Array.isArray(a.images) ? a.images.slice(0, ABOUT_MAX_IMAGES) : [] });
+      })
+      .catch(() => toast.error("Could not load the About content."))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const setImage = (i, k, v) => setForm((f) => ({ ...f, images: f.images.map((im, j) => (j === i ? { ...im, [k]: v } : im)) }));
+  const addImage = () => setForm((f) => (f.images.length >= ABOUT_MAX_IMAGES ? f : { ...f, images: [...f.images, { image: "", caption: "" }] }));
+  const removeImage = (i) => setForm((f) => ({ ...f, images: f.images.filter((_, j) => j !== i) }));
+  const moveImage = (i, dir) => setForm((f) => {
+    const j = i + dir;
+    if (j < 0 || j >= f.images.length) return f;
+    const next = [...f.images];
+    [next[i], next[j]] = [next[j], next[i]];
+    return { ...f, images: next };
+  });
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await api.about.update(form);
+      toast.success("About & slider content saved — the public site updates immediately.");
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Could not save the About content.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <Loading label="Loading about content…" />;
+
+  return (
+    <div className="space-y-6">
+      <SectionCard
+        title="About — headings, story, mission & vision"
+        description="Shown in the About section on the home page and on /site/about."
+        actions={<Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>}
+      >
+        <div className="grid sm:grid-cols-2 gap-4">
+          <FormField label="Heading"><Input value={form.heading} onChange={(e) => set("heading", e.target.value)} /></FormField>
+          <FormField label="Subheading"><Input value={form.subheading} onChange={(e) => set("subheading", e.target.value)} /></FormField>
+          <FormField label="Organization story" className="sm:col-span-2"><Textarea rows={4} value={form.story} onChange={(e) => set("story", e.target.value)} /></FormField>
+          <FormField label="Mission title"><Input value={form.missionTitle} onChange={(e) => set("missionTitle", e.target.value)} /></FormField>
+          <FormField label="Vision title"><Input value={form.visionTitle} onChange={(e) => set("visionTitle", e.target.value)} /></FormField>
+          <FormField label="Mission text"><Textarea rows={3} value={form.missionText} onChange={(e) => set("missionText", e.target.value)} /></FormField>
+          <FormField label="Vision text"><Textarea rows={3} value={form.visionText} onChange={(e) => set("visionText", e.target.value)} /></FormField>
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Leadership message" description="A quote from the Chairman / Executive Director shown in the About section.">
+        <div className="grid sm:grid-cols-2 gap-4">
+          <FormField label="Photo"><ImageUploader value={form.leadershipPhoto} onChange={(url) => set("leadershipPhoto", url)} folder="landing" label="leadership photo" /></FormField>
+          <div className="grid gap-4">
+            <FormField label="Name"><Input value={form.leadershipName} onChange={(e) => set("leadershipName", e.target.value)} /></FormField>
+            <FormField label="Title / designation"><Input value={form.leadershipTitle} onChange={(e) => set("leadershipTitle", e.target.value)} /></FormField>
+          </div>
+          <FormField label="Message" className="sm:col-span-2"><Textarea rows={4} value={form.leadershipMessage} onChange={(e) => set("leadershipMessage", e.target.value)} /></FormField>
+        </div>
+      </SectionCard>
+
+      <SectionCard
+        title="About image slider"
+        description={`Add, edit, reorder or delete up to ${ABOUT_MAX_IMAGES} slider images (each with an optional caption).`}
+        actions={<Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>}
+      >
+        <div className="space-y-3">
+          {form.images.length === 0 && <p className="text-sm text-muted-foreground">No slider images yet — add one below.</p>}
+          {form.images.map((im, i) => (
+            <div key={i} className="rounded-lg border bg-muted/30 p-3 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">Image {i + 1}</span>
+                <div className="flex gap-1">
+                  <Button type="button" variant="ghost" size="icon" disabled={i === 0} onClick={() => moveImage(i, -1)} title="Move up"><ArrowUp className="h-4 w-4" /></Button>
+                  <Button type="button" variant="ghost" size="icon" disabled={i === form.images.length - 1} onClick={() => moveImage(i, 1)} title="Move down"><ArrowDown className="h-4 w-4" /></Button>
+                  <Button type="button" variant="ghost" size="icon" onClick={() => removeImage(i)} title="Remove image"><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                </div>
+              </div>
+              <ImageUploader value={im.image || ""} onChange={(url) => setImage(i, "image", url)} folder="landing" label={`slider image ${i + 1}`} />
+              <FormField label="Caption"><Input value={im.caption || ""} onChange={(e) => setImage(i, "caption", e.target.value)} placeholder="Optional caption" /></FormField>
+            </div>
+          ))}
+          <Button type="button" variant="outline" size="sm" onClick={addImage} disabled={form.images.length >= ABOUT_MAX_IMAGES}>
+            <Plus className="h-4 w-4" /> Add image {form.images.length >= ABOUT_MAX_IMAGES ? `(max ${ABOUT_MAX_IMAGES})` : ""}
+          </Button>
+        </div>
+      </SectionCard>
+    </div>
+  );
+}
+
 export default function CmsPage({ projectSlug = "" } = {}) {
   const toast = useToast();
   const [searchParams] = useSearchParams();
@@ -490,6 +631,7 @@ export default function CmsPage({ projectSlug = "" } = {}) {
   const [tab, setTab] = useState("pages");
   const config = RESOURCES[tab];
   const isFooterTab = tab === "footercontact";
+  const isAboutTab = tab === "aboutslider";
   // When a projectSlug is supplied the editor is locked to that ONE landing
   // page (Main site = "home", PHCTP = "training", PHCP = "medical") so each
   // project's Super Admin edits only their OWN page — never another project's.
@@ -635,7 +777,9 @@ export default function CmsPage({ projectSlug = "" } = {}) {
         ))}
       </div>
 
-      {isFooterTab ? (
+      {isAboutTab ? (
+        <AboutEditor />
+      ) : isFooterTab ? (
         <FooterContactEditor />
       ) : (
       <SectionCard bodyClassName="p-0">
@@ -650,7 +794,7 @@ export default function CmsPage({ projectSlug = "" } = {}) {
       )}
 
       <Modal
-        open={!isFooterTab && open}
+        open={!isFooterTab && !isAboutTab && open}
         onClose={() => setOpen(false)}
         title={`${editing ? "Edit" : "New"} ${config?.label.replace(/s$/, "").toLowerCase() || ""}`}
         size="xl"
