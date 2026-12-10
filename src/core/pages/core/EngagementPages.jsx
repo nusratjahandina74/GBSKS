@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, X, Eye, MailOpen, Reply, TrendingUp } from "lucide-react";
+import { Check, X, Eye, MailOpen, Reply, TrendingUp, Trash2 } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import {
@@ -53,6 +53,12 @@ export function DonationsPage() {
     catch { toast.error("Could not update the donation."); }
   };
 
+  const remove = async (row) => {
+    if (!window.confirm(`Permanently delete the donation from ${row.donorName}? This cannot be undone.`)) return;
+    try { await api.donations.remove(row._id); toast.success("Donation deleted."); list.load(); }
+    catch (err) { toast.error(err?.response?.data?.message || "Could not delete the donation."); }
+  };
+
   const openImpact = (row) => {
     setImpact({ title: "", description: "", project: row.type && row.type !== "general" ? row.type : "", cause: row.purpose || "", beneficiaries: 0, amountUsed: row.amount || 0, progress: 0 });
     setImpactFor(row);
@@ -88,6 +94,7 @@ export function DonationsPage() {
         {r.status === "confirmed" && <Button variant="ghost" size="icon" onClick={() => openImpact(r)} title="Add impact update"><TrendingUp className="h-4 w-4 text-sky-600" /></Button>}
         {r.status !== "confirmed" && <Button variant="ghost" size="icon" onClick={() => setDocStatus(r, "confirmed")} title="Confirm"><Check className="h-4 w-4 text-emerald-600" /></Button>}
         {r.status !== "cancelled" && <Button variant="ghost" size="icon" onClick={() => setDocStatus(r, "cancelled")} title="Cancel"><X className="h-4 w-4 text-destructive" /></Button>}
+        <Button variant="ghost" size="icon" onClick={() => remove(r)} title="Delete"><Trash2 className="h-4 w-4 text-destructive" /></Button>
       </div>
     ) },
   ];
@@ -183,6 +190,12 @@ export function ApplicationsPage() {
     catch { toast.error("Could not update the application."); }
   };
 
+  const remove = async (row) => {
+    if (!window.confirm(`Permanently delete the application from ${row.name}? This cannot be undone.`)) return;
+    try { await api.applications.remove(row._id); toast.success("Application deleted."); list.load(); }
+    catch (err) { toast.error(err?.response?.data?.message || "Could not delete the application."); }
+  };
+
   const columns = [
     { key: "name", header: "Applicant", render: (r) => (
       <div><div className="font-medium">{r.name}</div><div className="text-xs text-muted-foreground">{r.phone || r.email || ""}</div></div>
@@ -197,6 +210,7 @@ export function ApplicationsPage() {
         {r.status !== "reviewing" && <Button variant="ghost" size="icon" title="Mark reviewing" onClick={() => setDocStatus(r, "reviewing")}><Eye className="h-4 w-4" /></Button>}
         {r.status !== "approved" && <Button variant="ghost" size="icon" title="Approve" onClick={() => setDocStatus(r, "approved")}><Check className="h-4 w-4 text-emerald-600" /></Button>}
         {r.status !== "rejected" && <Button variant="ghost" size="icon" title="Reject" onClick={() => setDocStatus(r, "rejected")}><X className="h-4 w-4 text-destructive" /></Button>}
+        <Button variant="ghost" size="icon" title="Delete" onClick={() => remove(r)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
       </div>
     ) },
   ];

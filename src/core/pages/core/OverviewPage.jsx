@@ -1,13 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Building2, ShieldCheck, School, GraduationCap, HeartPulse, Wallet, RefreshCw,
-  ArrowRight, Globe2, CheckCircle2, ClipboardList, HeartHandshake, Eye,
+  ShieldCheck, School, GraduationCap, HeartPulse, Wallet, RefreshCw,
+  ArrowRight, CheckCircle2, ClipboardList, HeartHandshake, Eye,
   ChevronLeft, ChevronRight,
 } from "lucide-react";
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
-} from "recharts";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { Badge } from "../../../components/ui/badge";
@@ -18,23 +15,23 @@ import { getCoreUser } from "../../api/coreClient.js";
 import { appUrl } from "../../api/crossApp.js";
 
 // ---------------------------------------------------------------------------
-// Super Admin home. One request (/analytics/dashboard) fans out across core,
-// training, medical and school: KPI summary, an income-vs-expense trend, a
-// branch-wise activity comparison and the Quick Action Center (pending mobile
-// payment approvals + recent online applications).
+// Super Admin home — deliberately COMPACT so it fits on one screen with no
+// wasted vertical scroll. It keeps exactly three things:
+//   1. the four top KPI cards,
+//   2. the four project breakdown cards (School / PHCTP / Medical / Donations),
+//   3. a side-by-side, paginated row (3 items per page) for pending mobile
+//      donation approvals and recent online applications.
+// The heavy charts and the branch directory list are intentionally NOT here.
 // ---------------------------------------------------------------------------
 
-const MONTH_LABEL = (key) => {
-  const d = new Date(`${key}-01T00:00:00`);
-  return Number.isNaN(d.getTime()) ? key : d.toLocaleString("en", { month: "short" });
-};
-
-// Each project is its own standalone app, so its dashboard link opens that
-// project's live site (VITE_*_URL) rather than an internal route.
+// Each project is its own standalone app, so its card opens that project's live
+// site (VITE_*_URL) rather than an internal route.
 const SCHOOL_URL = appUrl("school") || "/core/schools";
 const TRAINING_URL = appUrl("training") || "/training";
 const MEDICAL_URL = appUrl("medical") || "/medical";
 const isExternalHref = (href) => /^(https?:)?\/\//i.test(String(href || "").trim());
+
+const PER_PAGE = 3;
 
 export default function OverviewPage() {
   const toast = useToast();
@@ -43,8 +40,6 @@ export default function OverviewPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [approving, setApproving] = useState(null);
-  // Compact pagination for the dashboard lists (keeps the page short).
-  const [branchPage, setBranchPage] = useState(1);
   const [pendingPage, setPendingPage] = useState(1);
   const [appsPage, setAppsPage] = useState(1);
 
@@ -84,24 +79,16 @@ export default function OverviewPage() {
     );
   }
 
-  const { kpis = {}, blocks = {}, monthly = [], branches = [], pendingDonations = [], recentApplications = [], scope } = data;
-  const monthData = monthly.map((m) => ({ ...m, label: MONTH_LABEL(m.month) }));
-  const branchData = branches.map((b) => ({ name: b.name, Trainees: b.trainees, Patients: b.patients }));
+  const { kpis = {}, blocks = {}, pendingDonations = [], recentApplications = [], scope } = data;
 
-  // Paginate every dashboard list so the page never stretches vertically.
-  const BRANCH_PER_PAGE = 5;
-  const branchPages = Math.max(1, Math.ceil(branches.length / BRANCH_PER_PAGE));
-  const branchPageSafe = Math.min(branchPage, branchPages);
-  const branchSlice = branches.slice((branchPageSafe - 1) * BRANCH_PER_PAGE, branchPageSafe * BRANCH_PER_PAGE);
-
-  const LIST_PER_PAGE = 4;
-  const pendingPages = Math.max(1, Math.ceil(pendingDonations.length / LIST_PER_PAGE));
+  // Paginate both lists (3 per page) so the row never grows tall.
+  const pendingPages = Math.max(1, Math.ceil(pendingDonations.length / PER_PAGE));
   const pendingPageSafe = Math.min(pendingPage, pendingPages);
-  const pendingSlice = pendingDonations.slice((pendingPageSafe - 1) * LIST_PER_PAGE, pendingPageSafe * LIST_PER_PAGE);
+  const pendingSlice = pendingDonations.slice((pendingPageSafe - 1) * PER_PAGE, pendingPageSafe * PER_PAGE);
 
-  const appsPages = Math.max(1, Math.ceil(recentApplications.length / LIST_PER_PAGE));
+  const appsPages = Math.max(1, Math.ceil(recentApplications.length / PER_PAGE));
   const appsPageSafe = Math.min(appsPage, appsPages);
-  const appsSlice = recentApplications.slice((appsPageSafe - 1) * LIST_PER_PAGE, appsPageSafe * LIST_PER_PAGE);
+  const appsSlice = recentApplications.slice((appsPageSafe - 1) * PER_PAGE, appsPageSafe * PER_PAGE);
 
   return (
     <div>
@@ -174,81 +161,10 @@ export default function OverviewPage() {
         />
       </div>
 
-      {/* All GBSKS branches — compact, paginated live list (core Branch data). */}
-      {branches.length > 0 && (
+      {/* Action center — compact, side-by-side, paginated at 3 items per page. */}
+      <div className="grid gap-6 lg:grid-cols-2">
         <SectionCard
-          title="All GBSKS Branches"
-          description="Every branch across the organisation with its live activity"
-          className="mb-6"
-        >
-          <ul className="divide-y">
-            {branchSlice.map((b) => (
-              <li key={b.id || b.name} className="flex items-center gap-3 py-3">
-                <div className="h-9 w-9 rounded-lg bg-muted flex items-center justify-center shrink-0">
-                  <Building2 className="h-4 w-4 text-sky-600" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium truncate">{b.name}</div>
-                  <div className="text-xs text-muted-foreground truncate">
-                    {b.code ? `${b.code} · ` : ""}{b.division ? `${b.division} · ` : ""}
-                    {Number(b.trainees || 0).toLocaleString()} trainees · {Number(b.patients || 0).toLocaleString()} patients
-                  </div>
-                </div>
-                <Badge variant="secondary" className="shrink-0">{Number(b.activity || 0).toLocaleString()} activity</Badge>
-              </li>
-            ))}
-          </ul>
-          <ListPager page={branchPageSafe} pages={branchPages} onChange={setBranchPage} />
-        </SectionCard>
-      )}
-
-      {/* Visual analytics */}
-      <div className="grid gap-6 lg:grid-cols-2 mb-6">
-        <SectionCard title="Monthly Income vs Expense" description="Last 6 months (BDT)">
-          {monthData.length === 0 ? (
-            <EmptyState title="No financial activity yet" message="Income and expense trends appear once transactions are recorded." />
-          ) : (
-            <div className="h-60">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={monthData} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.25)" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 12, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 12, fill: "#94a3b8" }} axisLine={false} tickLine={false} width={56} />
-                  <Tooltip formatter={(v) => money(v)} labelStyle={{ color: "#0f172a" }} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="income" name="Income" fill="#059669" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                  <Bar dataKey="expense" name="Expense" fill="#e11d48" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </SectionCard>
-
-        <SectionCard title="Branch-wise Activity" description="Trainees & patients per branch">
-          {branchData.length === 0 ? (
-            <EmptyState title="No branch activity yet" message="Branch comparison appears once records exist." />
-          ) : (
-            <div className="h-60">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={branchData} layout="vertical" margin={{ top: 8, right: 16, left: 8, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.25)" horizontal={false} />
-                  <XAxis type="number" tick={{ fontSize: 12, fill: "#94a3b8" }} axisLine={false} tickLine={false} allowDecimals={false} />
-                  <YAxis type="category" dataKey="name" tick={{ fontSize: 12, fill: "#94a3b8" }} axisLine={false} tickLine={false} width={120} />
-                  <Tooltip labelStyle={{ color: "#0f172a" }} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="Trainees" fill="#0d9488" radius={[0, 4, 4, 0]} maxBarSize={18} />
-                  <Bar dataKey="Patients" fill="#1e3a8a" radius={[0, 4, 4, 0]} maxBarSize={18} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </SectionCard>
-      </div>
-
-      {/* Quick Action Center */}
-      <div className="grid gap-6 lg:grid-cols-2 mb-6">
-        <SectionCard
-          title="Pending bKash / Nagad TrxID Approvals"
+          title="Pending bKash / Nagad Approvals"
           description="Mobile donations awaiting confirmation"
           actions={<Button asChild variant="ghost" size="sm"><Link to="/core/donations">View all <ArrowRight className="h-4 w-4" /></Link></Button>}
         >
@@ -275,7 +191,7 @@ export default function OverviewPage() {
                   </li>
                 ))}
               </ul>
-              <ListPager page={pendingPageSafe} pages={pendingPages} onChange={setPendingPage} />
+              <Pager page={pendingPageSafe} pages={pendingPages} onChange={setPendingPage} />
             </>
           )}
         </SectionCard>
@@ -308,19 +224,10 @@ export default function OverviewPage() {
                   </li>
                 ))}
               </ul>
-              <ListPager page={appsPageSafe} pages={appsPages} onChange={setAppsPage} />
+              <Pager page={appsPageSafe} pages={appsPages} onChange={setAppsPage} />
             </>
           )}
         </SectionCard>
-      </div>
-
-      {/* Chairman shortcuts — high-level controls only. Project-level CRUD
-          (branches, staff, project CMS) now lives inside each project's own
-          Super Admin console, reached via the Projects switcher. */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <QuickLink to="/core/donations" icon={HeartHandshake} title="Donations & TrxID" text="Verify bKash/Nagad donations and update donor impact." />
-        <QuickLink to="/core/applications" icon={ClipboardList} title="Applications" text="Review admissions, enrolments and appointments." />
-        <QuickLink to="/core/cms" icon={Globe2} title="Main Website CMS" text="Edit the public GBSKS landing page, gallery, blog, causes and footer." />
       </div>
 
       <p className="mt-6 text-xs text-muted-foreground flex items-center gap-1.5">
@@ -331,28 +238,13 @@ export default function OverviewPage() {
   );
 }
 
-function QuickLink({ to, icon: Icon, title, text }) {
-  return (
-    <Link to={to}>
-      <Card className="p-5 h-full hover:shadow-md transition-shadow">
-        <div className="h-10 w-10 rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400 flex items-center justify-center mb-3">
-          <Icon className="h-5 w-5" />
-        </div>
-        <h3 className="font-semibold">{title}</h3>
-        <p className="text-sm text-muted-foreground mt-1">{text}</p>
-      </Card>
-    </Link>
-  );
-}
-
-// Compact pager shared by every dashboard list (Previous / Page X of Y / Next).
-// Renders nothing when a list fits on a single page so short lists stay clean.
-function ListPager({ page, pages, onChange }) {
+// Compact pager (Prev / Page X of Y / Next). Hidden when there is a single page.
+function Pager({ page, pages, onChange }) {
   if (!pages || pages <= 1) return null;
   return (
     <div className="mt-3 flex items-center justify-between gap-3 border-t pt-3">
       <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>
-        <ChevronLeft className="h-4 w-4" /> Previous
+        <ChevronLeft className="h-4 w-4" /> Prev
       </Button>
       <span className="text-xs text-muted-foreground">Page {page} of {pages}</span>
       <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => onChange(page + 1)}>
