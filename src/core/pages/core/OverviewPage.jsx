@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Building2, Users, ShieldCheck, School, GraduationCap, HeartPulse, Wallet, RefreshCw,
+  Building2, ShieldCheck, School, GraduationCap, HeartPulse, Wallet, RefreshCw,
   ArrowRight, Globe2, CheckCircle2, ClipboardList, HeartHandshake, Eye,
+  ChevronLeft, ChevronRight,
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
@@ -10,7 +11,7 @@ import {
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { Badge } from "../../../components/ui/badge";
-import { PageHeader, StatCard, SectionCard, Loading, EmptyState, StatusBadge, Select, useToast } from "../../components/common.jsx";
+import { PageHeader, StatCard, SectionCard, Loading, EmptyState, StatusBadge, useToast } from "../../components/common.jsx";
 import { api } from "../../api/crud.js";
 import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
 import { getCoreUser } from "../../api/coreClient.js";
@@ -39,13 +40,13 @@ export default function OverviewPage() {
   const toast = useToast();
   const { money, date } = useOrgConfig();
   const user = getCoreUser();
-  const isSuper = Boolean(user?.isSuperAdmin) || String(user?.role).toLowerCase() === "superadmin";
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [approving, setApproving] = useState(null);
-  // Live school-directory bridge (existing school database).
-  const [schools, setSchools] = useState(null);
-  const [schoolId, setSchoolId] = useState("");
+  // Compact pagination for the dashboard lists (keeps the page short).
+  const [branchPage, setBranchPage] = useState(1);
+  const [pendingPage, setPendingPage] = useState(1);
+  const [appsPage, setAppsPage] = useState(1);
 
   const load = () => {
     setLoading(true);
@@ -56,12 +57,6 @@ export default function OverviewPage() {
   };
 
   useEffect(load, []);
-
-  // Only the Super Admin bridges into the school database.
-  useEffect(() => {
-    if (!isSuper) return;
-    api.analytics.listSchools().then((res) => setSchools(res)).catch(() => setSchools(null));
-  }, [isSuper]);
 
   const approve = async (donation) => {
     setApproving(donation._id);
@@ -92,8 +87,21 @@ export default function OverviewPage() {
   const { kpis = {}, blocks = {}, monthly = [], branches = [], pendingDonations = [], recentApplications = [], scope } = data;
   const monthData = monthly.map((m) => ({ ...m, label: MONTH_LABEL(m.month) }));
   const branchData = branches.map((b) => ({ name: b.name, Trainees: b.trainees, Patients: b.patients }));
-  const schoolItems = schools?.items || [];
-  const visibleSchools = schoolId ? schoolItems.filter((s) => String(s._id) === schoolId) : schoolItems;
+
+  // Paginate every dashboard list so the page never stretches vertically.
+  const BRANCH_PER_PAGE = 5;
+  const branchPages = Math.max(1, Math.ceil(branches.length / BRANCH_PER_PAGE));
+  const branchPageSafe = Math.min(branchPage, branchPages);
+  const branchSlice = branches.slice((branchPageSafe - 1) * BRANCH_PER_PAGE, branchPageSafe * BRANCH_PER_PAGE);
+
+  const LIST_PER_PAGE = 4;
+  const pendingPages = Math.max(1, Math.ceil(pendingDonations.length / LIST_PER_PAGE));
+  const pendingPageSafe = Math.min(pendingPage, pendingPages);
+  const pendingSlice = pendingDonations.slice((pendingPageSafe - 1) * LIST_PER_PAGE, pendingPageSafe * LIST_PER_PAGE);
+
+  const appsPages = Math.max(1, Math.ceil(recentApplications.length / LIST_PER_PAGE));
+  const appsPageSafe = Math.min(appsPage, appsPages);
+  const appsSlice = recentApplications.slice((appsPageSafe - 1) * LIST_PER_PAGE, appsPageSafe * LIST_PER_PAGE);
 
   return (
     <div>
@@ -166,53 +174,32 @@ export default function OverviewPage() {
         />
       </div>
 
-      {/* School directory bridge — live data from the existing school database */}
-      {isSuper && schools && (
-        <div className="mb-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
-            <StatCard label="Total Schools" value={Number(schools.totals?.schools || 0).toLocaleString()} icon={Building2} accent="text-sky-600" hint="From the school database" />
-            <StatCard label="Teachers" value={Number(schools.totals?.teachers || 0).toLocaleString()} icon={Users} accent="text-emerald-600" hint="Across all schools" />
-            <StatCard label="Students" value={Number(schools.totals?.students || 0).toLocaleString()} icon={GraduationCap} accent="text-amber-600" hint="Across all schools" />
-            <StatCard label="Guardians" value={Number(schools.totals?.guardians || 0).toLocaleString()} icon={HeartHandshake} accent="text-rose-600" hint="Across all schools" />
-          </div>
-
-          <SectionCard
-            title="Schools & Branches"
-            description="Live from the existing school database — switch or manage any school"
-            actions={
-              <Select value={schoolId} onChange={(e) => setSchoolId(e.target.value)} className="w-56">
-                <option value="">All schools</option>
-                {schoolItems.map((s) => <option key={s._id} value={s._id}>{s.name}</option>)}
-              </Select>
-            }
-          >
-            {visibleSchools.length === 0 ? (
-              <EmptyState icon={School} title="No schools yet" message="Schools created in the School Management System will appear here." />
-            ) : (
-              <ul className="divide-y">
-                {visibleSchools.map((s) => (
-                  <li key={s._id} className="flex items-center gap-3 py-3">
-                    <div className="h-9 w-9 rounded-lg bg-muted flex items-center justify-center shrink-0">
-                      <School className="h-4 w-4 text-sky-600" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-medium truncate flex items-center gap-2">
-                        {s.name}
-                        {!s.isActive && <Badge variant="secondary">Inactive</Badge>}
-                      </div>
-                      <div className="text-xs text-muted-foreground truncate">
-                        {s.code ? `${s.code} · ` : ""}{s.students} students · {s.teachers} teachers · {s.guardians} guardians
-                      </div>
-                    </div>
-                    <Button asChild variant="outline" size="sm">
-                      <Link to={`/core/users?school=${s._id}`}>Manage users <ArrowRight className="h-4 w-4" /></Link>
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </SectionCard>
-        </div>
+      {/* All GBSKS branches — compact, paginated live list (core Branch data). */}
+      {branches.length > 0 && (
+        <SectionCard
+          title="All GBSKS Branches"
+          description="Every branch across the organisation with its live activity"
+          className="mb-6"
+        >
+          <ul className="divide-y">
+            {branchSlice.map((b) => (
+              <li key={b.id || b.name} className="flex items-center gap-3 py-3">
+                <div className="h-9 w-9 rounded-lg bg-muted flex items-center justify-center shrink-0">
+                  <Building2 className="h-4 w-4 text-sky-600" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-medium truncate">{b.name}</div>
+                  <div className="text-xs text-muted-foreground truncate">
+                    {b.code ? `${b.code} · ` : ""}{b.division ? `${b.division} · ` : ""}
+                    {Number(b.trainees || 0).toLocaleString()} trainees · {Number(b.patients || 0).toLocaleString()} patients
+                  </div>
+                </div>
+                <Badge variant="secondary" className="shrink-0">{Number(b.activity || 0).toLocaleString()} activity</Badge>
+              </li>
+            ))}
+          </ul>
+          <ListPager page={branchPageSafe} pages={branchPages} onChange={setBranchPage} />
+        </SectionCard>
       )}
 
       {/* Visual analytics */}
@@ -221,7 +208,7 @@ export default function OverviewPage() {
           {monthData.length === 0 ? (
             <EmptyState title="No financial activity yet" message="Income and expense trends appear once transactions are recorded." />
           ) : (
-            <div className="h-72">
+            <div className="h-60">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={monthData} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.25)" vertical={false} />
@@ -241,7 +228,7 @@ export default function OverviewPage() {
           {branchData.length === 0 ? (
             <EmptyState title="No branch activity yet" message="Branch comparison appears once records exist." />
           ) : (
-            <div className="h-72">
+            <div className="h-60">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={branchData} layout="vertical" margin={{ top: 8, right: 16, left: 8, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.25)" horizontal={false} />
@@ -268,25 +255,28 @@ export default function OverviewPage() {
           {pendingDonations.length === 0 ? (
             <EmptyState icon={CheckCircle2} title="Nothing pending" message="No pending bKash/Nagad donations to approve." />
           ) : (
-            <ul className="divide-y">
-              {pendingDonations.map((d) => (
-                <li key={d._id} className="flex items-center gap-3 py-3">
-                  <div className="h-9 w-9 rounded-lg bg-muted flex items-center justify-center shrink-0">
-                    <HeartHandshake className="h-4 w-4 text-rose-600" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-medium truncate">{d.donorName}</div>
-                    <div className="text-xs text-muted-foreground truncate">
-                      <span className="uppercase">{d.method}</span>{d.trxRef ? ` · ${d.trxRef}` : ""} · {date(d.createdAt)}
+            <>
+              <ul className="divide-y">
+                {pendingSlice.map((d) => (
+                  <li key={d._id} className="flex items-center gap-3 py-3">
+                    <div className="h-9 w-9 rounded-lg bg-muted flex items-center justify-center shrink-0">
+                      <HeartHandshake className="h-4 w-4 text-rose-600" />
                     </div>
-                  </div>
-                  <span className="text-sm font-semibold text-emerald-600 shrink-0">{money(d.amount)}</span>
-                  <Button size="sm" disabled={approving === d._id} onClick={() => approve(d)}>
-                    <CheckCircle2 className="h-4 w-4" /> {approving === d._id ? "…" : "Approve"}
-                  </Button>
-                </li>
-              ))}
-            </ul>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium truncate">{d.donorName}</div>
+                      <div className="text-xs text-muted-foreground truncate">
+                        <span className="uppercase">{d.method}</span>{d.trxRef ? ` · ${d.trxRef}` : ""} · {date(d.createdAt)}
+                      </div>
+                    </div>
+                    <span className="text-sm font-semibold text-emerald-600 shrink-0">{money(d.amount)}</span>
+                    <Button size="sm" disabled={approving === d._id} onClick={() => approve(d)}>
+                      <CheckCircle2 className="h-4 w-4" /> {approving === d._id ? "…" : "Approve"}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+              <ListPager page={pendingPageSafe} pages={pendingPages} onChange={setPendingPage} />
+            </>
           )}
         </SectionCard>
 
@@ -298,25 +288,28 @@ export default function OverviewPage() {
           {recentApplications.length === 0 ? (
             <EmptyState icon={ClipboardList} title="No applications yet" message="Online applications will appear here." />
           ) : (
-            <ul className="divide-y">
-              {recentApplications.map((a) => (
-                <li key={a._id} className="flex items-center gap-3 py-3">
-                  <div className="h-9 w-9 rounded-lg bg-muted flex items-center justify-center shrink-0">
-                    <ClipboardList className="h-4 w-4 text-teal-600" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-medium truncate">{a.name}</div>
-                    <div className="text-xs text-muted-foreground truncate capitalize">
-                      {String(a.type || "").replace(/-/g, " ")} · {a.projectKey} · {date(a.createdAt)}
+            <>
+              <ul className="divide-y">
+                {appsSlice.map((a) => (
+                  <li key={a._id} className="flex items-center gap-3 py-3">
+                    <div className="h-9 w-9 rounded-lg bg-muted flex items-center justify-center shrink-0">
+                      <ClipboardList className="h-4 w-4 text-teal-600" />
                     </div>
-                  </div>
-                  <StatusBadge status={a.status} />
-                  <Button asChild variant="ghost" size="icon" title="View">
-                    <Link to="/core/applications"><Eye className="h-4 w-4" /></Link>
-                  </Button>
-                </li>
-              ))}
-            </ul>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium truncate">{a.name}</div>
+                      <div className="text-xs text-muted-foreground truncate capitalize">
+                        {String(a.type || "").replace(/-/g, " ")} · {a.projectKey} · {date(a.createdAt)}
+                      </div>
+                    </div>
+                    <StatusBadge status={a.status} />
+                    <Button asChild variant="ghost" size="icon" title="View">
+                      <Link to="/core/applications"><Eye className="h-4 w-4" /></Link>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+              <ListPager page={appsPageSafe} pages={appsPages} onChange={setAppsPage} />
+            </>
           )}
         </SectionCard>
       </div>
@@ -349,6 +342,23 @@ function QuickLink({ to, icon: Icon, title, text }) {
         <p className="text-sm text-muted-foreground mt-1">{text}</p>
       </Card>
     </Link>
+  );
+}
+
+// Compact pager shared by every dashboard list (Previous / Page X of Y / Next).
+// Renders nothing when a list fits on a single page so short lists stay clean.
+function ListPager({ page, pages, onChange }) {
+  if (!pages || pages <= 1) return null;
+  return (
+    <div className="mt-3 flex items-center justify-between gap-3 border-t pt-3">
+      <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+        <ChevronLeft className="h-4 w-4" /> Previous
+      </Button>
+      <span className="text-xs text-muted-foreground">Page {page} of {pages}</span>
+      <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => onChange(page + 1)}>
+        Next <ChevronRight className="h-4 w-4" />
+      </Button>
+    </div>
   );
 }
 
