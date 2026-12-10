@@ -101,6 +101,7 @@ const RESOURCES = {
       { name: "slug", label: "Slug", required: true, hint: "URL key: home (Main site), training (PHCTP), medical (Primary Health Care)" },
       { name: "title", label: "Title", required: true },
       { name: "subtitle", label: "Subtitle" },
+      { name: "hero.eyebrow", label: "Hero eyebrow (top badge)", span: 2, hint: "Small badge above the hero heading. Leave empty to use the default: GLORY BANDHU-PROTIM SAMAJ KALLAYAN SANGSTHA (GBSKS)." },
       { name: "hero.heading", label: "Hero heading", span: 2 },
       { name: "hero.subheading", label: "Hero subheading", type: "textarea", span: 2 },
       { name: "hero.image", label: "Hero banner image", type: "image", span: 2, hint: "Optional background image shown behind the hero text." },

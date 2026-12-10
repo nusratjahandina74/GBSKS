@@ -198,44 +198,55 @@ export function AboutBlock({ about: aboutProp = {} }) {
   const hasMission = Boolean(about.missionText || about.missionTitle);
   const hasVision = Boolean(about.visionText || about.visionTitle);
   const hasLeadership = Boolean(about.leadershipMessage || about.leadershipName);
+  const hasImages = images.length > 0;
+  const story = (
+    <div className="space-y-4">
+      {about.story && <div className="text-muted-foreground leading-relaxed whitespace-pre-line">{about.story}</div>}
+      {(hasMission || hasVision) && (
+        <div className="grid sm:grid-cols-2 gap-4 pt-2">
+          {hasMission && (
+            <Card className="p-5">
+              <div className="h-10 w-10 rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mb-3"><Target className="h-5 w-5" /></div>
+              <h3 className="font-semibold">{about.missionTitle || "Our Mission"}</h3>
+              {about.missionText && <p className="text-sm text-muted-foreground mt-1">{about.missionText}</p>}
+            </Card>
+          )}
+          {hasVision && (
+            <Card className="p-5">
+              <div className="h-10 w-10 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-3"><Eye className="h-5 w-5" /></div>
+              <h3 className="font-semibold">{about.visionTitle || "Our Vision"}</h3>
+              {about.visionText && <p className="text-sm text-muted-foreground mt-1">{about.visionText}</p>}
+            </Card>
+          )}
+        </div>
+      )}
+      {hasLeadership && (
+        <Card className="p-5">
+          <Quote className="h-6 w-6 text-emerald-600/60 mb-2" />
+          {about.leadershipMessage && <p className="text-sm text-muted-foreground italic whitespace-pre-line">{about.leadershipMessage}</p>}
+          <div className="mt-4 flex items-center gap-3">
+            {about.leadershipPhoto
+              ? <img src={about.leadershipPhoto} alt={about.leadershipName || ""} className="h-12 w-12 rounded-full object-cover border" />
+              : <div className="h-12 w-12 rounded-full bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center"><Users className="h-5 w-5" /></div>}
+            <div className="leading-tight">
+              {about.leadershipName && <div className="font-semibold">{about.leadershipName}</div>}
+              {about.leadershipTitle && <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">{about.leadershipTitle}</div>}
+            </div>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+
+  // With slider images: text sits cleanly beside the interactive slider.
+  // Without any images yet: centre the About text across the full container
+  // (and never render an empty gallery box).
+  if (!hasImages) {
+    return <div className="max-w-4xl mx-auto">{story}</div>;
+  }
   return (
     <div className="grid lg:grid-cols-2 gap-10 items-start">
-      <div className="space-y-4">
-        {about.story && <div className="text-muted-foreground leading-relaxed whitespace-pre-line">{about.story}</div>}
-        {(hasMission || hasVision) && (
-          <div className="grid sm:grid-cols-2 gap-4 pt-2">
-            {hasMission && (
-              <Card className="p-5">
-                <div className="h-10 w-10 rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mb-3"><Target className="h-5 w-5" /></div>
-                <h3 className="font-semibold">{about.missionTitle || "Our Mission"}</h3>
-                {about.missionText && <p className="text-sm text-muted-foreground mt-1">{about.missionText}</p>}
-              </Card>
-            )}
-            {hasVision && (
-              <Card className="p-5">
-                <div className="h-10 w-10 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-3"><Eye className="h-5 w-5" /></div>
-                <h3 className="font-semibold">{about.visionTitle || "Our Vision"}</h3>
-                {about.visionText && <p className="text-sm text-muted-foreground mt-1">{about.visionText}</p>}
-              </Card>
-            )}
-          </div>
-        )}
-        {hasLeadership && (
-          <Card className="p-5">
-            <Quote className="h-6 w-6 text-emerald-600/60 mb-2" />
-            {about.leadershipMessage && <p className="text-sm text-muted-foreground italic whitespace-pre-line">{about.leadershipMessage}</p>}
-            <div className="mt-4 flex items-center gap-3">
-              {about.leadershipPhoto
-                ? <img src={about.leadershipPhoto} alt={about.leadershipName || ""} className="h-12 w-12 rounded-full object-cover border" />
-                : <div className="h-12 w-12 rounded-full bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center"><Users className="h-5 w-5" /></div>}
-              <div className="leading-tight">
-                {about.leadershipName && <div className="font-semibold">{about.leadershipName}</div>}
-                {about.leadershipTitle && <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">{about.leadershipTitle}</div>}
-              </div>
-            </div>
-          </Card>
-        )}
-      </div>
+      {story}
       <AboutSlider images={images} />
     </div>
   );
@@ -247,9 +258,7 @@ export function AboutBlock({ about: aboutProp = {} }) {
 export function GalleryGrid({ items = [], limit = 8 }) {
   const [lightbox, setLightbox] = useState(null);
   const list = limit ? (items || []).slice(0, limit) : (items || []);
-  if (!items || items.length === 0) {
-    return <Card className="p-6 text-sm text-muted-foreground text-center">Gallery photos will appear here once added from the CMS.</Card>;
-  }
+  if (!items || items.length === 0) return null;
   return (
     <>
       <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
@@ -310,16 +319,16 @@ function HeroSlider({ slides, org, page, t }) {
       <AnimatePresence initial={false}>
         <motion.div
           key={index}
-          initial={{ opacity: 0, scale: 1.08 }}
-          animate={{ opacity: 1, scale: 1 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 1, ease: "easeOut" }}
           className="absolute inset-0"
         >
-          {active.image && <img src={active.image} alt="" className="h-full w-full object-cover opacity-40" />}
+          {active.image && <img src={active.image} alt="" className="h-full w-full object-cover" />}
         </motion.div>
       </AnimatePresence>
-      <div className="absolute inset-0 bg-gradient-to-br from-slate-950/95 via-emerald-900/85 to-slate-900/90" />
+      <div className="absolute inset-0 bg-gradient-to-br from-slate-950/45 via-slate-900/25 to-slate-950/45" />
 
       <div className="relative mx-auto max-w-7xl px-4 py-20 md:py-28">
         <div className="max-w-3xl">
@@ -331,11 +340,11 @@ function HeroSlider({ slides, org, page, t }) {
               exit={{ opacity: 0, y: -16 }}
               transition={{ duration: 0.6, ease: "easeOut" }}
             >
-              <Badge className="bg-emerald-600 text-white border-0 mb-4">{org.tagline || "Non-profit • Bangladesh"}</Badge>
-              <h1 className="text-3xl md:text-5xl font-extrabold leading-tight text-white">
+              <Badge className="bg-emerald-600 text-white border-0 mb-4 shadow-sm">{page?.hero?.eyebrow || "GLORY BANDHU-PROTIM SAMAJ KALLAYAN SANGSTHA (GBSKS)"}</Badge>
+              <h1 className="text-3xl md:text-5xl font-extrabold leading-tight text-white [text-shadow:0_2px_12px_rgba(2,6,23,0.65)]">
                 {active.heading || page.title || org.name}
               </h1>
-              <p className="mt-4 text-base md:text-lg text-slate-200 max-w-2xl">
+              <p className="mt-4 text-base md:text-lg text-slate-100 max-w-2xl [text-shadow:0_1px_8px_rgba(2,6,23,0.6)]">
                 {active.subheading || org.about}
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
@@ -756,21 +765,24 @@ export default function HomePage() {
       </section>
 
       {/* 5b. Photo Gallery — 4-column grid showing the latest 8 CMS photos
-             (image + heading + paragraph), each clickable for a lightbox view. */}
-      <section id="gallery" className="scroll-mt-20 bg-muted/40 border-y">
-        <div className="mx-auto max-w-7xl px-4 py-14">
-          <Reveal className="text-center mb-8">
-            <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">Moments &amp; memories</p>
-            <h2 className="text-2xl md:text-3xl font-bold">Gallery</h2>
-          </Reveal>
-          <GalleryGrid items={gallery} limit={8} />
-          {gallery.length > 8 && (
-            <div className="mt-8 text-center">
-              <Button asChild variant="outline"><Link to="/site/gallery">View all photos <ArrowRight className="h-4 w-4" /></Link></Button>
-            </div>
-          )}
-        </div>
-      </section>
+             (image + heading + paragraph), each clickable for a lightbox view.
+             Hidden entirely until at least one photo is added from the CMS. */}
+      {gallery.length > 0 && (
+        <section id="gallery" className="scroll-mt-20 bg-muted/40 border-y">
+          <div className="mx-auto max-w-7xl px-4 py-14">
+            <Reveal className="text-center mb-8">
+              <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">Moments &amp; memories</p>
+              <h2 className="text-2xl md:text-3xl font-bold">Gallery</h2>
+            </Reveal>
+            <GalleryGrid items={gallery} limit={8} />
+            {gallery.length > 8 && (
+              <div className="mt-8 text-center">
+                <Button asChild variant="outline"><Link to="/site/gallery">View all photos <ArrowRight className="h-4 w-4" /></Link></Button>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* 6. Remaining CMS sections (chairman message, mission, gallery, blog…) */}
       {sections.map((section, i) => (
@@ -850,6 +862,7 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
   const [contact, setContact] = useState({ name: "", phone: "", email: "", message: "" });
   const [contactSaving, setContactSaving] = useState(false);
   const [contactDone, setContactDone] = useState(false);
+  const [faqOpen, setFaqOpen] = useState(null);
   const fmtDate = date || ((v) => (v ? new Date(v).toLocaleDateString() : ""));
 
   const sendContact = async (e) => {
@@ -937,14 +950,10 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
   if (section.type === "text") {
     return (
       <Section title={section.title} subtitle={section.subtitle}>
-        <div className="grid lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-2 space-y-3 text-muted-foreground leading-relaxed whitespace-pre-line">{section.body}</div>
-          {org.about && (
-            <Card className="p-5 h-fit">
-              <h4 className="font-semibold mb-2">{org.shortName || "GBSKS"}</h4>
-              <p className="text-sm text-muted-foreground">{org.about}</p>
-            </Card>
-          )}
+        <div className="max-w-5xl mx-auto">
+          <Card className="p-6 md:p-8 border-l-4 border-emerald-500 bg-white dark:bg-card">
+            {section.body && <div className="text-muted-foreground leading-relaxed whitespace-pre-line">{section.body}</div>}
+          </Card>
         </div>
       </Section>
     );
@@ -1147,9 +1156,7 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
     return (
       <Section title={section.title || "Message from the Chairman"} subtitle={section.subtitle}>
         {section.body && <p className="text-muted-foreground mb-6 max-w-3xl">{section.body}</p>}
-        {items.length === 0 ? (
-          <Card className="p-6 text-sm text-muted-foreground">Leadership messages will appear here once added from the CMS.</Card>
-        ) : (
+        {items.length > 0 && (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {items.map((m, i) => (
               <HoverLift key={i} className="h-full">
@@ -1419,6 +1426,51 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
             )}
           </Card>
         </div>
+      </Section>
+    );
+  }
+
+  // Frequently Asked Questions — a clean, interactive accordion. The CMS
+  // section supplies the title/subtitle plus one item per Q&A (item.title =
+  // question, item.text = answer). Every saved question & answer renders here.
+  if (section.type === "faq") {
+    const items = (section.items || []).filter((it) => it && (it.title || it.text));
+    return (
+      <Section title={section.title || "Frequently Asked Questions"} subtitle={section.subtitle}>
+        {section.body && <p className="text-muted-foreground mb-6 max-w-3xl">{section.body}</p>}
+        {items.length > 0 && (
+          <div className="max-w-4xl mx-auto divide-y divide-border rounded-xl border bg-card shadow-sm">
+            {items.map((it, i) => {
+              const isOpen = faqOpen === i;
+              return (
+                <div key={it._id || i}>
+                  <button
+                    type="button"
+                    onClick={() => setFaqOpen(isOpen ? null : i)}
+                    aria-expanded={isOpen}
+                    className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left"
+                  >
+                    <span className="font-medium">{it.title}</span>
+                    <ChevronRight className={`h-5 w-5 shrink-0 text-emerald-600 transition-transform duration-200 ${isOpen ? "rotate-90" : ""}`} />
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.25, ease: "easeOut" }}
+                        className="overflow-hidden"
+                      >
+                        <div className="px-5 pb-4 text-sm text-muted-foreground leading-relaxed whitespace-pre-line">{it.text}</div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </Section>
     );
   }
