@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, X, Eye, MailOpen, Reply, TrendingUp, Trash2 } from "lucide-react";
+import { Check, X, Eye, MailOpen, Reply, TrendingUp, Trash2, MessageCircle } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import {
@@ -246,10 +246,45 @@ export function MessagesPage() {
   const [status, setStatus] = useState("");
   const list = useList(api.messages, { status });
   const [view, setView] = useState(null);
+  const [replyNote, setReplyNote] = useState("");
+  const [savingReply, setSavingReply] = useState(false);
 
   const setDocStatus = async (row, value) => {
     try { await api.messages.update(row._id, { status: value }); toast.success(`Message marked ${value}.`); list.load(); setView(null); }
     catch { toast.error("Could not update the message."); }
+  };
+
+  const openView = (row) => {
+    setView(row);
+    setReplyNote(row.replyNote || "");
+    if (row.status === "new") setDocStatus(row, "read");
+  };
+
+  const saveReply = async () => {
+    if (!replyNote.trim()) { toast.error("Please type a reply before saving."); return; }
+    setSavingReply(true);
+    try {
+      await api.messages.patch(`${view._id}/reply`, { replyNote });
+      toast.success("Reply saved and message marked replied.");
+      list.load();
+      setView(null);
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Could not save the reply.");
+    } finally {
+      setSavingReply(false);
+    }
+  };
+
+  const remove = async (row) => {
+    if (!window.confirm(`Permanently delete the message from ${row.name}? This cannot be undone.`)) return;
+    try { await api.messages.remove(row._id); toast.success("Message deleted."); list.load(); }
+    catch (err) { toast.error(err?.response?.data?.message || "Could not delete the message."); }
+  };
+
+  // wa.me needs an international number; BD local numbers start with a 0.
+  const waNumber = (phone) => {
+    const digits = String(phone || "").replace(/\D/g, "");
+    return digits.startsWith("0") ? `880${digits.slice(1)}` : digits;
   };
 
   const columns = [
@@ -262,9 +297,10 @@ export function MessagesPage() {
     { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
     { key: "actions", header: "", className: "text-right", render: (r) => (
       <div className="flex justify-end gap-1">
-        <Button variant="ghost" size="icon" title="View" onClick={() => { setView(r); if (r.status === "new") setDocStatus(r, "read"); }}><Eye className="h-4 w-4" /></Button>
+        <Button variant="ghost" size="icon" title="View" onClick={() => openView(r)}><Eye className="h-4 w-4" /></Button>
         {r.status !== "replied" && <Button variant="ghost" size="icon" title="Mark replied" onClick={() => setDocStatus(r, "replied")}><Reply className="h-4 w-4 text-emerald-600" /></Button>}
         {r.status === "new" && <Button variant="ghost" size="icon" title="Mark read" onClick={() => setDocStatus(r, "read")}><MailOpen className="h-4 w-4" /></Button>}
+        <Button variant="ghost" size="icon" title="Delete" onClick={() => remove(r)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
       </div>
     ) },
   ];
@@ -290,8 +326,9 @@ export function MessagesPage() {
         footer={view && (
           <>
             <Button variant="outline" onClick={() => setView(null)}>Close</Button>
-            {view.email && <Button asChild variant="outline"><a href={`mailto:${view.email}?subject=Re: ${encodeURIComponent(view.subject || "")}`}><Reply className="h-4 w-4" /> Reply by email</a></Button>}
-            <Button onClick={() => setDocStatus(view, "replied")}>Mark replied</Button>
+            {view.phone && <Button asChild variant="outline"><a href={`https://wa.me/${waNumber(view.phone)}?text=${encodeURIComponent(`Hello ${view.name}, `)}`} target="_blank" rel="noreferrer"><MessageCircle className="h-4 w-4" /> Reply via WhatsApp</a></Button>}
+            {view.email && <Button asChild variant="outline"><a href={`mailto:${view.email}?subject=Re: ${encodeURIComponent(view.subject || "")}`}><Reply className="h-4 w-4" /> Reply via email</a></Button>}
+            <Button onClick={saveReply} disabled={savingReply}>{savingReply ? "Saving…" : "Send / Save reply"}</Button>
           </>
         )}
       >
@@ -302,6 +339,12 @@ export function MessagesPage() {
             {view.phone && <div><span className="text-muted-foreground">Phone:</span> {view.phone}</div>}
             {view.subject && <div><span className="text-muted-foreground">Subject:</span> {view.subject}</div>}
             <div className="pt-2 border-t whitespace-pre-line">{view.message}</div>
+            <div className="pt-2 border-t">
+              <FormField label="Admin reply">
+                <Textarea rows={3} value={replyNote} onChange={(e) => setReplyNote(e.target.value)} placeholder="Type your reply to this enquiry…" />
+              </FormField>
+              {view.replyNote && <p className="mt-1 text-xs text-muted-foreground">Last saved reply: {view.replyNote}</p>}
+            </div>
           </div>
         )}
       </Modal>
