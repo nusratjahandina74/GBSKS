@@ -113,10 +113,10 @@ export default function PublicLayout() {
     <div className="min-h-screen w-full overflow-x-hidden flex flex-col bg-background text-foreground">
       {/* Contact strip (Deep Navy) */}
       <div className="hidden md:block bg-slate-950 text-slate-300 text-xs">
-        <div className="mx-auto max-w-7xl px-4 h-9 flex items-center gap-4">
+        <div className="mx-auto max-w-7xl px-4 h-9 flex items-center justify-between">
           {org.phone && <span className="flex items-center gap-1.5"><Phone className="h-3.5 w-3.5" /> {fmtPhone(org.phone)}</span>}
-          {org.email && <span className="flex items-center gap-1.5"><Mail className="h-3.5 w-3.5" /> {org.email}</span>}
-          <div className="ml-auto flex items-center gap-3">
+          <div className="flex items-center gap-4">
+            {org.email && <span className="flex items-center gap-1.5"><Mail className="h-3.5 w-3.5" /> {org.email}</span>}
             {socials.map(([url, Icon], i) => (
               <a key={i} href={url} target="_blank" rel="noreferrer" className="opacity-90 hover:opacity-100 hover:text-white">
                 <Icon className="h-3.5 w-3.5" />
@@ -289,13 +289,8 @@ export default function PublicLayout() {
           </div>
         </div>
         <div className="border-t border-white/10">
-          <div className="mx-auto max-w-7xl px-4 py-4 text-xs flex flex-col sm:flex-row items-center gap-2 justify-between">
+          <div className="mx-auto max-w-7xl px-4 py-4 text-xs">
             <span>{copyright}</span>
-            <span className="flex items-center gap-3">
-              <Link to="/site/transparency" className="hover:text-white">{t("nav.transparency")}</Link>
-              <Link to="/site/contact" className="hover:text-white">{t("nav.contact")}</Link>
-              <Link to="/site/verify" className="hover:text-white">{t("footer.verify")}</Link>
-            </span>
           </div>
         </div>
       </footer>
