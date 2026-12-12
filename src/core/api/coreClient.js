@@ -13,6 +13,11 @@ import { API_BASE_URL } from "../../api/baseUrl.js";
 // The SAME core access token authenticates /api/core/*, /api/training/* and
 // /api/medical/* — the backend resolves the project from the URL + the caller's
 // own project. So every enterprise portal shares this one client.
+//
+// SESSION SAFETY RULE: the stored session (localStorage user/role + in-memory
+// token) is cleared ONLY when the server answers an explicit 401 Unauthorized.
+// Network errors, timeouts and 5xx / 502 / 503 / 504 (Render cold start) NEVER
+// log the user out — they are retried, then surfaced as a normal error.
 // ---------------------------------------------------------------------------
 
 const CORE_USER_KEY = "coreUser";
@@ -60,6 +65,29 @@ export const getCoreRole = () => {
 
 export const isCoreLoggedIn = () => !!getCoreToken() || !!getCoreUser();
 
+// ---------------------------------------------------------------------------
+// Error classification
+// ---------------------------------------------------------------------------
+const TRANSIENT_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
+
+// An EXPLICIT "your session is invalid" answer from the server.
+export const isUnauthorizedError = (err) => err?.response?.status === 401;
+
+// Anything that looks like a sleeping / restarting / unreachable server:
+// no response at all (network error, CORS-less 502 from the proxy, timeout)
+// or a 5xx-style status. NEVER a reason to end the session.
+export const isTransientError = (err) => {
+  if (!err || axios.isCancel?.(err)) return false;
+  if (!err.response) return true;
+  return TRANSIENT_STATUS.has(err.response.status);
+};
+
+export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Back-off used for cold starts (Render free tier can need ~30-50 s).
+const REFRESH_RETRY_DELAYS = [1500, 3000, 5000, 8000, 10000];
+const GET_RETRY_DELAYS = [1500, 3000, 5000];
+
 const core = axios.create({
   baseURL: API_BASE_URL,
   headers: { "Content-Type": "application/json" },
@@ -68,11 +96,26 @@ const core = axios.create({
 });
 
 const isCoreAuthUrl = (url = "") => /\/core\/auth\/(login|refresh|logout)/.test(url);
+// Every /core/auth/* call manages its own retries (coreMe / coreLogin / refresh).
+const isAnyCoreAuthUrl = (url = "") => /\/core\/auth\//.test(url);
 const hasCoreSessionHint = () => !!getCoreUser();
+const isSafeMethod = (method = "get") => ["get", "head", "options"].includes(String(method).toLowerCase());
 
+// Refresh the access token. Transient failures (cold start) are retried with
+// back-off; only an explicit 401 from the refresh endpoint is final.
 const doCoreRefresh = async () => {
-  const { data } = await core.post("/core/auth/refresh");
-  return data?.token || data?.accessToken;
+  let lastErr;
+  for (let i = 0; i <= REFRESH_RETRY_DELAYS.length; i += 1) {
+    try {
+      const { data } = await core.post("/core/auth/refresh");
+      return data?.token || data?.accessToken;
+    } catch (err) {
+      lastErr = err;
+      if (!isTransientError(err) || i === REFRESH_RETRY_DELAYS.length) throw err;
+      await sleep(REFRESH_RETRY_DELAYS[i]);
+    }
+  }
+  throw lastErr;
 };
 
 const endCoreSession = () => {
@@ -80,11 +123,20 @@ const endCoreSession = () => {
   setCoreUser(null);
 };
 
+const redirectToLogin = (url = "") => {
+  if (String(url).includes("/core/auth/login")) return;
+  if (typeof window !== "undefined" && window.location.pathname !== "/login") window.location.href = "/login";
+};
+
 core.interceptors.request.use(
   async (config) => {
     let token = getCoreToken();
     if (!token && !isCoreAuthUrl(config.url) && hasCoreSessionHint()) {
-      try { token = await refreshCoreToken(); } catch { /* 401 handler below ends the session */ }
+      // F5 / fresh tab: memory token is gone, the httpOnly refresh cookie is
+      // still valid. If the server is asleep we must NOT fire the request
+      // unauthenticated (that would produce a bogus 401) — reject it so the
+      // caller can retry; the session stays intact.
+      token = await refreshCoreToken();
     }
     if (token) config.headers.Authorization = `Bearer ${token}`;
     return config;
@@ -96,27 +148,54 @@ core.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
+    const status = error.response?.status;
     const authCall = isCoreAuthUrl(originalRequest?.url);
 
-    if (error.response?.status === 401 && !authCall && !originalRequest?._retry) {
+    // 1) Cold start / transient failure on an idempotent request -> quiet retry.
+    //    Never touches the session.
+    if (
+      originalRequest &&
+      isTransientError(error) &&
+      error.code !== "ECONNABORTED" &&
+      !isAnyCoreAuthUrl(originalRequest.url) &&
+      isSafeMethod(originalRequest.method)
+    ) {
+      const attempt = originalRequest._transientRetries || 0;
+      if (attempt < GET_RETRY_DELAYS.length) {
+        originalRequest._transientRetries = attempt + 1;
+        await sleep(GET_RETRY_DELAYS[attempt]);
+        return core(originalRequest);
+      }
+    }
+
+    // 2) Explicit 401 on a normal call -> try ONE token refresh.
+    if (status === 401 && !authCall && originalRequest && !originalRequest._retry) {
       originalRequest._retry = true;
       try {
         const newToken = await refreshCoreToken();
         originalRequest.headers.Authorization = `Bearer ${newToken}`;
         return core(originalRequest);
-      } catch {
-        endCoreSession();
-        if (window.location.pathname !== "/login") window.location.href = "/login";
-        return Promise.reject(error);
+      } catch (refreshErr) {
+        if (isUnauthorizedError(refreshErr)) {
+          // The server explicitly rejected the refresh token: session is over.
+          endCoreSession();
+          redirectToLogin(originalRequest?.url);
+          return Promise.reject(error);
+        }
+        // Network / timeout / 5xx while refreshing: keep the session, just fail
+        // this request. The next call (or a page reload) will try again.
+        return Promise.reject(refreshErr);
       }
     }
 
-    if (error.response?.status === 401 && (authCall || originalRequest?._retry)) {
+    // 3) Explicit 401 that cannot be recovered (auth endpoint, or a request that
+    //    already retried with a fresh token) -> end the session.
+    if (status === 401 && (authCall || originalRequest?._retry)) {
       endCoreSession();
-      if (!String(originalRequest?.url || "").includes("/core/auth/login") && window.location.pathname !== "/login") {
-        window.location.href = "/login";
-      }
+      redirectToLogin(originalRequest?.url);
     }
+
+    // Everything else (network error, timeout, 5xx, 4xx) -> plain rejection.
     return Promise.reject(error);
   },
 );

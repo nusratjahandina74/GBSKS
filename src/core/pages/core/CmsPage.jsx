@@ -273,6 +273,21 @@ const wakeCmsBackend = () => {
   } catch { /* ignore */ }
 };
 
+// Accepts every list shape the API may return: [..] | { items } | { data: [..] }
+// | { data: { items } } | { results | docs | rows } — so rows never come back
+// "empty" just because the payload was wrapped differently.
+const extractList = (res) => {
+  if (Array.isArray(res)) return { items: res, page: 1, pages: 1, total: res.length };
+  const p = res || {};
+  const inner = p.data && typeof p.data === "object" && !Array.isArray(p.data) ? p.data : {};
+  const pickArray = (o) => [o.items, o.data, o.results, o.docs, o.rows].find((v) => Array.isArray(v));
+  const items = pickArray(p) || pickArray(inner) || [];
+  const meta = { ...inner, ...p };
+  const total = Number(meta.total ?? meta.totalItems ?? meta.count ?? items.length) || 0;
+  const pages = Number(meta.pages ?? meta.totalPages ?? 1) || 1;
+  return { items, page: Number(meta.page) || 1, pages, total };
+};
+
 // ---------------------------------------------------------------------------
 // Structured page-sections editor (replaces the old raw-JSON textarea).
 // ---------------------------------------------------------------------------
@@ -918,26 +933,54 @@ export default function CmsPage({ projectSlug = "" } = {}) {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({});
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [waking, setWaking] = useState(false);
+  const loadSeq = useRef(0);
   const firstTabRun = useRef(true);
   const lastSlug = useRef(slugParam);
   // Draft backup is scoped per project + tab + row so editors never collide.
   const draftScope = projectSlug || "core";
 
-  const load = () => {
+  // Loads the current tab. Handles every response shape, ignores stale
+  // responses, and retries ONCE (after pinging the server) when the backend is
+  // still waking up on Render — so the table shows a spinner, never a false
+  // "Nothing here yet".
+  const load = (attempt = 0) => {
     if (!config) { setLoading(false); return; }
+    const seq = ++loadSeq.current;
     setLoading(true);
+    if (attempt === 0) { setLoadError(false); setWaking(false); }
     const lockToPage = scopedPages && tab === "pages";
     const params = lockToPage ? { page: 1, limit: 100 } : { page, limit: 10, q: q || undefined };
     config.resource().list(params)
       .then((res) => {
-        const items = lockToPage ? (res.items || []).filter((r) => r.slug === projectSlug) : (res.items || []);
+        if (seq !== loadSeq.current) return;
+        const parsed = extractList(res);
+        const items = lockToPage ? parsed.items.filter((r) => r.slug === projectSlug) : parsed.items;
         setRows(items);
         setMeta(lockToPage
           ? { page: 1, pages: 1, total: items.length }
-          : { page: res.page || 1, pages: res.pages || 1, total: res.total || 0 });
+          : { page: parsed.page, pages: parsed.pages, total: parsed.total });
+        setLoadError(false);
+        setWaking(false);
+        setLoading(false);
       })
-      .catch(() => toast.error(`Could not load ${config.label.toLowerCase()}.`))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (seq !== loadSeq.current) return;
+        const status = err?.response?.status;
+        const serverAsleep = !err?.response || status >= 500;
+        if (attempt < 1 && serverAsleep) {
+          setWaking(true);
+          wakeCmsBackend();
+          setTimeout(() => { if (seq === loadSeq.current) load(attempt + 1); }, 2500);
+          return;
+        }
+        setRows([]);
+        setLoadError(true);
+        setWaking(false);
+        setLoading(false);
+        toast.error(`Could not load ${config.label.toLowerCase()}.`);
+      });
   };
 
   useEffect(() => {
@@ -945,7 +988,10 @@ export default function CmsPage({ projectSlug = "" } = {}) {
     setPage(1);
     setQ("");
   }, [tab]);
-  useEffect(load, [tab, page, reloadKey]);
+  useEffect(() => {
+    load();
+    return () => { loadSeq.current += 1; }; // drop any in-flight response on tab/page change
+  }, [tab, page, reloadKey]);
 
   // Warm the Render backend the moment the CMS opens (and every minute after) so
   // a cold start never blocks the user's first save. Fire-and-forget — a 401 is
@@ -1037,10 +1083,26 @@ export default function CmsPage({ projectSlug = "" } = {}) {
     }
   };
 
+  // Permanent delete: the backend removes the document from MongoDB
+  // (findByIdAndDelete) and the row disappears from the table immediately.
+  const dropRowFromUi = (row) => {
+    setRows((prev) => prev.filter((r) => r._id !== row._id));
+    setMeta((m) => ({ ...m, total: Math.max(0, (m.total || 1) - 1) }));
+  };
+
   const remove = async (row) => {
-    if (!window.confirm("Deactivate this item?")) return;
-    try { await config.resource().remove(row._id); toast.success("Deactivated."); load(); }
-    catch { toast.error("Could not deactivate."); }
+    if (!window.confirm("Permanently delete this item? This cannot be undone.")) return;
+    try {
+      const res = await config.resource().remove(row._id);
+      if (res?.success === false) { toast.error(res.message || "Could not delete."); return; }
+      dropRowFromUi(row);
+      toast.success("Deleted permanently.");
+      if (rows.length <= 1 && page > 1) setPage((p) => p - 1); // last row of a page -> go back one page
+      else load();
+    } catch (err) {
+      if (err?.response?.status === 404) { dropRowFromUi(row); toast.notify("Already deleted."); load(); return; }
+      toast.error(err?.response?.data?.message || "Could not delete.");
+    }
   };
 
   const columns = [
@@ -1090,8 +1152,17 @@ export default function CmsPage({ projectSlug = "" } = {}) {
           <SearchBar value={q} onChange={setQ} placeholder={`Search ${config.label.toLowerCase()}…`} onSubmit={() => { setPage(1); load(); }} />
         </div>
         <div className="p-4">
-          <DataTable columns={columns} rows={rows} loading={loading} />
-          {!(scopedPages && tab === "pages") && <Pagination page={meta.page} pages={meta.pages} total={meta.total} onPage={setPage} />}
+          {loading && rows.length === 0 ? (
+            <Loading label={waking ? "Server is waking up — please wait a few seconds…" : `Loading ${config.label.toLowerCase()}…`} />
+          ) : loadError && rows.length === 0 ? (
+            <div className="py-10 text-center space-y-3">
+              <p className="text-sm text-muted-foreground">Could not load {config.label.toLowerCase()}. The server may still be waking up.</p>
+              <Button variant="outline" onClick={() => load()}>Try again</Button>
+            </div>
+          ) : (
+            <DataTable columns={columns} rows={rows} loading={loading} />
+          )}
+          {!loadError && !(scopedPages && tab === "pages") && <Pagination page={meta.page} pages={meta.pages} total={meta.total} onPage={setPage} />}
         </div>
       </SectionCard>
       )}

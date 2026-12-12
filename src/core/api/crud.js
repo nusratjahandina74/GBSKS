@@ -1,9 +1,27 @@
 import core from "./coreClient.js";
 
+// Normalises any list response into { items, page, pages, total } so the UI
+// never shows an empty table because the backend wrapped the array differently.
+// Accepts: [..]  |  { items: [..] }  |  { data: [..] }  |  { data: { items: [..] } }
+// |  { results | docs | rows: [..] }.
+export const normalizeList = (payload) => {
+  const p = payload ?? {};
+  if (Array.isArray(p)) return { items: p, page: 1, pages: 1, total: p.length };
+  const inner = p.data && typeof p.data === "object" && !Array.isArray(p.data) ? p.data : {};
+  const pickArray = (o) =>
+    [o.items, o.data, o.results, o.docs, o.rows].find((v) => Array.isArray(v));
+  const items = pickArray(p) || pickArray(inner) || [];
+  const meta = { ...inner, ...p };
+  const total = Number(meta.total ?? meta.totalItems ?? meta.count ?? items.length) || 0;
+  const limit = Number(meta.limit) || 0;
+  const pages = Number(meta.pages ?? meta.totalPages ?? (limit ? Math.ceil(total / limit) : 1)) || 1;
+  return { ...p, items, page: Number(meta.page) || 1, pages, total };
+};
+
 // Generic REST helper over the core client. `base` is the API path, e.g.
 // "/core/branches", "/training/courses", "/medical/patients".
 export const crud = (base) => ({
-  list: (params) => core.get(base, { params }).then((r) => r.data),
+  list: (params) => core.get(base, { params }).then((r) => normalizeList(r.data)),
   get: (id) => core.get(`${base}/${id}`).then((r) => r.data),
   create: (body) => core.post(base, body).then((r) => r.data),
   update: (id, body) => core.put(`${base}/${id}`, body).then((r) => r.data),

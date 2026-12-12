@@ -1,15 +1,44 @@
-import core, { setCoreToken, setCoreUser, getCoreUser, getCoreRole, clearCoreToken } from "./coreClient.js";
+import core, {
+  setCoreToken, setCoreUser, getCoreUser, getCoreRole, clearCoreToken,
+  isTransientError, isUnauthorizedError, sleep,
+} from "./coreClient.js";
 
 // ---------------------------------------------------------------------------
 // Core identity/session helpers for the enterprise portals.
+//
+// SESSION SAFETY RULE: local session data is cleared ONLY on an explicit 401
+// from the server. Cold starts (network error / timeout / 500 / 502 / 503 / 504)
+// are retried and never log the user out.
 // ---------------------------------------------------------------------------
+
+// Retries `fn` while the server looks like it is still waking up. Any
+// non-transient error (including 401) is thrown immediately.
+const COLD_START_DELAYS = [1500, 3000, 5000, 8000, 10000];
+const withColdStartRetry = async (fn, delays = COLD_START_DELAYS) => {
+  let lastErr;
+  for (let i = 0; i <= delays.length; i += 1) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastErr = err;
+      if (!isTransientError(err) || i === delays.length) throw err;
+      await sleep(delays[i]);
+    }
+  }
+  throw lastErr;
+};
 
 // Logs in through the UNIFIED gateway. `scope` (core | training | medical) is
 // passed to the backend so project-scoped login portals never fall back to the
 // school login. Returns the raw payload so the caller can tell a core login
 // (scope === "core") from the federated school login.
 export const coreLogin = async (email, password, scope) => {
-  const res = await core.post("/core/auth/login", { email, password, scope });
+  // Login has no side effects until it succeeds, so it is safe to retry while
+  // the backend is cold-starting. A wrong password (401) is NOT retried.
+  const res = await withColdStartRetry(
+    () => core.post("/core/auth/login", { email, password, scope }),
+    [1500, 3000, 5000],
+  );
   const data = res.data || {};
   if (data.scope === "core" && data.token) {
     setCoreToken(data.token);
@@ -28,17 +57,31 @@ export const coreLogout = () => {
   setCoreUser(null);
 };
 
+// Restores the session on page load (F5).
+//  - success            -> fresh user, cached
+//  - explicit 401       -> thrown; coreClient already ended the session
+//  - cold start / net   -> retried with back-off; if the server is STILL not
+//                          reachable we fall back to the cached user so the
+//                          admin is NOT logged out. Only when there is no
+//                          cached user at all is the error thrown.
 export const coreMe = async () => {
-  const res = await core.get("/core/auth/me");
-  const user = res.data?.user;
-  if (user) setCoreUser(user);
-  return user;
+  try {
+    const res = await withColdStartRetry(() => core.get("/core/auth/me"));
+    const user = res.data?.user;
+    if (user) setCoreUser(user);
+    return user;
+  } catch (err) {
+    if (isUnauthorizedError(err)) throw err;
+    const cached = getCoreUser();
+    if (cached) return cached;
+    throw err;
+  }
 };
 
 export const coreChangePassword = (currentPassword, newPassword) =>
   core.post("/core/auth/change-password", { currentPassword, newPassword }).then((r) => r.data);
 
-export { getCoreUser, getCoreRole };
+export { getCoreUser, getCoreRole, isTransientError, isUnauthorizedError };
 
 // The "home" path for a core role/project — mirrors the backend project mapping.
 export const coreRoleHomePath = (user = getCoreUser()) => {
