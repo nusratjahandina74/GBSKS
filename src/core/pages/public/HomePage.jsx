@@ -22,6 +22,7 @@ import { useLang } from "../../context/LanguageContext.jsx";
 //   1. Hero banner SLIDER (multiple CMS slides, auto-rotating, cross-fade)
 //   2. Live Impact Counter Bar (animated count-up, 100% CMS-controlled)
 //   3. Three Core Programmes (School / PHCTP / Primary Health Care)
+//   3a. Our Services & Welfare Programmes (CMS services collection)
 //   4. Notice Board & Recent News (2-column split)
 //   5. Success Stories
 //   6. Remaining CMS sections (chairman message, mission, gallery, blog, …)
@@ -42,6 +43,19 @@ const IMPACT_ACCENTS = [
   "text-sky-600 dark:text-sky-400",
   "text-rose-600 dark:text-rose-400",
 ];
+
+// Services & Welfare Programmes — project badge colours + icon resolver. The
+// service's own `icon` key wins, then its project's icon, then a heart.
+const SERVICE_BADGE = {
+  school: "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300",
+  training: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300",
+  medical: "bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300",
+  general: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300",
+};
+const serviceIcon = (s) => {
+  const key = String(s?.icon || "").trim().toLowerCase();
+  return PROJECT_ICON[key] || IMPACT_ICON[key] || PROJECT_ICON[s?.projectKey] || Heart;
+};
 
 // Each programme lives in its own standalone app, so its links always jump
 // straight to that app's live URL (VITE_*_URL, trailing slash trimmed) — never
@@ -524,8 +538,8 @@ export default function HomePage() {
   }, []);
 
   // CMS blocks that are NOT one of the fixed sections above. `stats` and
-  // `services` are dropped because the Impact Bar and the Programmes grid
-  // already render the very same data.
+  // `services` are dropped because the Impact Bar and the Services &
+  // Welfare Programmes grid already render the very same data.
   const sections = useMemo(
     () => [...(data?.page?.sections || [])]
       .filter((s) => s.isActive !== false && s.type !== "stats" && s.type !== "services" && s.type !== "about" && s.type !== "gallery")
@@ -585,6 +599,16 @@ export default function HomePage() {
   const newsItems = allNews.length ? allNews : news;
   const notices = newsItems.filter((n) => String(n.category || "").toLowerCase() === "notice");
   const newsEvents = newsItems.filter((n) => String(n.category || "").toLowerCase() !== "notice");
+
+  // Active CMS services (GET /api/public/home -> services) for the "Our
+  // Services & Welfare Programmes" grid. Inactive / untitled entries are skipped.
+  const activeServices = (Array.isArray(services) ? services : []).filter((s) => s && s.isActive !== false && s.title);
+  const serviceProjectLabel = (key) => (
+    key === "school" ? t("prog.school")
+      : key === "training" ? t("prog.training")
+      : key === "medical" ? t("prog.medical")
+      : "General"
+  );
 
   // Programme description: prefer the CMS service copy, else the dictionary.
   const programmeDesc = (key, fallbackKey) =>
@@ -649,6 +673,52 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* 3a. Our Services & Welfare Programmes — every active item of the CMS
+             services collection (icon, title, project badge, description and a
+             link button). Hidden until at least one service exists. */}
+      {activeServices.length > 0 && (
+        <section id="services" className="scroll-mt-20 border-t">
+          <div className="mx-auto max-w-7xl px-4 py-14">
+            <Reveal className="text-center mb-8">
+              <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">What we do</p>
+              <h2 className="text-2xl md:text-3xl font-bold">Our Services &amp; Welfare Programmes</h2>
+            </Reveal>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {activeServices.map((s, i) => {
+                const Icon = serviceIcon(s);
+                const projectKey = SERVICE_BADGE[s.projectKey] ? s.projectKey : "general";
+                const href = s.link ? cmsLink(s.link) : "";
+                return (
+                  <Reveal key={s._id || s.title || i} delay={(i % 3) * 0.07}>
+                    <HoverLift className="h-full">
+                      <Card className="flex flex-col p-6 h-full">
+                        <div className="flex items-start justify-between gap-3 mb-4">
+                          <div className="h-12 w-12 rounded-xl bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                            <Icon className="h-6 w-6" />
+                          </div>
+                          <Badge variant="secondary" className={`border-0 ${SERVICE_BADGE[projectKey]}`}>
+                            {serviceProjectLabel(projectKey)}
+                          </Badge>
+                        </div>
+                        <h3 className="font-semibold text-lg">{s.title}</h3>
+                        {s.description && <p className="text-sm text-muted-foreground mt-2 flex-1 line-clamp-4">{s.description}</p>}
+                        {href && (
+                          <Button asChild variant="outline" className="mt-5 self-start">
+                            {isExternalHref(href)
+                              ? <a href={href}>Learn more <ArrowRight className="h-4 w-4" /></a>
+                              : <Link to={href}>Learn more <ArrowRight className="h-4 w-4" /></Link>}
+                          </Button>
+                        )}
+                      </Card>
+                    </HoverLift>
+                  </Reveal>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 3b. About GBSKS — story, mission/vision, leadership message and an
              image slider (up to 10 images). Fed by the About CMS singleton. */}
