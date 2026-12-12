@@ -20,12 +20,15 @@ import { useLang } from "../../context/LanguageContext.jsx";
 // ---------------------------------------------------------------------------
 // GBSKS NGO landing page. Section order is fixed by design (top → bottom):
 //   1. Hero banner SLIDER (multiple CMS slides, auto-rotating, cross-fade)
-//   2. Live Impact Counter Bar (animated count-up, 100% CMS-controlled)
+//   2. Live Impact Counter Bar (AnimatedCounter count-up, 100% CMS-controlled
+//      via Super Admin -> Website CMS -> Impact Counters; 4 defaults if empty)
 //   3. Three Core Programmes (School / PHCTP / Primary Health Care)
 //   3a. Our Services & Welfare Programmes (CMS services collection)
-//   4. Notice Board & Recent News (2-column split)
-//   5. Success Stories
-//   6. Remaining CMS sections (chairman message, mission, gallery, blog, …)
+//   4. Notice Board
+//   4b. Latest News & Events      (CMS news,    hidden when 0 active items)
+//   5. Success Stories            (CMS stories, hidden when 0 active items)
+//   5a. Donation Causes           (CMS causes,  hidden when 0 active items)
+//   5b. Gallery, then remaining CMS sections (chairman message, blog, FAQ, …)
 // Every word comes from GET /api/public/home (+ /news) — nothing is hard-coded.
 // All movement is driven by framer-motion so no part of the page looks static.
 // ---------------------------------------------------------------------------
@@ -36,7 +39,16 @@ const PROJECT_ICON = { school: GraduationCap, training: Briefcase, medical: Stet
 const IMPACT_ICON = {
   school: GraduationCap, training: Briefcase, medical: Stethoscope, heart: Heart,
   staff: Users, users: Users, award: Award, building: Building2, donor: Heart, patients: Stethoscope,
+  // friendly aliases so any reasonable icon key typed in the CMS still resolves
+  graduation: GraduationCap, students: GraduationCap, trainees: Briefcase, course: BookOpen,
+  doctor: Stethoscope, hospital: Stethoscope, branch: Building2, branches: Building2,
 };
+const IMPACT_TINTS = [
+  "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400",
+  "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+  "bg-sky-500/10 text-sky-600 dark:text-sky-400",
+  "bg-rose-500/10 text-rose-600 dark:text-rose-400",
+];
 const IMPACT_ACCENTS = [
   "text-emerald-600 dark:text-emerald-400",
   "text-amber-600 dark:text-amber-400",
@@ -90,29 +102,82 @@ export function Reveal({ children, delay = 0, className }) {
   );
 }
 
-// Animated count-up number: counts from 0 → value the first time it scrolls
-// into view, so the Impact Stats bar feels alive instead of static.
-export function CountUp({ value = 0, suffix = "", duration = 1600, className }) {
+// Splits a counter value into prefix / number / suffix so that numbers typed any
+// way in the CMS animate correctly:
+//   3100       -> { prefix: "",  target: 3100,  suffix: "" }
+//   "3,100+"   -> { prefix: "",  target: 3100,  suffix: "+" }
+//   "৳ 1.5M"   -> { prefix: "৳ ", target: 1.5,   suffix: "M", decimals: 1 }
+//   "N/A"      -> { text: "N/A" }   (no digits -> shown as-is, not animated)
+const COUNTER_RE = /^([^\d\-.,]*?)(-?\d[\d,]*(?:\.\d+)?|-?\.\d+)\s*(.*)$/;
+export function parseCounterValue(raw) {
+  if (typeof raw === "number") {
+    if (!Number.isFinite(raw)) return { prefix: "", target: 0, decimals: 0, suffix: "" };
+    const dec = String(raw).includes(".") ? String(raw).split(".")[1].length : 0;
+    return { prefix: "", target: raw, decimals: Math.min(dec, 2), suffix: "" };
+  }
+  const str = String(raw ?? "").trim();
+  if (!str) return { prefix: "", target: 0, decimals: 0, suffix: "" };
+  const m = str.match(COUNTER_RE);
+  if (!m) return { text: str };
+  const numStr = m[2].replace(/,/g, "");
+  const target = parseFloat(numStr);
+  if (!Number.isFinite(target)) return { text: str };
+  const dec = numStr.includes(".") ? numStr.split(".")[1].length : 0;
+  return { prefix: m[1], target, decimals: Math.min(dec, 2), suffix: m[3] };
+}
+
+// Animated count-up (Framer Motion `useInView`): the number rolls from 0 up to
+// its target — with thousands separators and any prefix / suffix kept — the
+// first time the card scrolls into view. If the CMS value later changes it
+// glides from what is on screen to the new number. Respects reduced-motion.
+export function AnimatedCounter({ value = 0, prefix = "", suffix = "", duration = 1800, className }) {
   const ref = useRef(null);
-  const inView = useInView(ref, { once: true, margin: "-60px" });
+  const inView = useInView(ref, { once: true, margin: "-40px" });
+  const parsed = useMemo(() => parseCounterValue(value), [value]);
+  const target = parsed.target ?? 0;
+  const decimals = parsed.decimals ?? 0;
   const [display, setDisplay] = useState(0);
-  const target = Number(value) || 0;
+  const shown = useRef(0);
 
   useEffect(() => {
-    if (!inView || target === 0) { if (inView) setDisplay(target); return undefined; }
-    let raf;
+    if (!inView || parsed.text !== undefined) return undefined;
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (reduced || duration <= 0 || shown.current === target) {
+      shown.current = target;
+      setDisplay(target);
+      return undefined;
+    }
+    const from = shown.current;
     const start = performance.now();
+    let raf;
     const tick = (now) => {
       const p = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setDisplay(Math.round(target * eased));
+      const eased = 1 - Math.pow(1 - p, 4); // easeOutQuart: fast start, soft landing
+      const v = p >= 1 ? target : from + (target - from) * eased;
+      shown.current = v;
+      setDisplay(v);
       if (p < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [inView, target, duration]);
+  }, [inView, target, duration, parsed.text]);
 
-  return <span ref={ref} className={className}>{display.toLocaleString()}{suffix}</span>;
+  if (parsed.text !== undefined) return <span ref={ref} className={className}>{parsed.text}</span>;
+
+  const fmt = (n) => (decimals ? n : Math.round(n)).toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  const pre = parsed.prefix || prefix;
+  const suf = parsed.suffix || suffix;
+  return (
+    <span ref={ref} className={className} aria-label={`${pre}${fmt(target)}${suf}`}>
+      {pre}{fmt(display)}{suf}
+    </span>
+  );
+}
+
+// Backwards-compatible alias (still used by the CMS "stats" section and other
+// pages) — same behaviour, now with prefix/suffix parsing and easing.
+export function CountUp({ value = 0, suffix = "", prefix = "", duration = 1800, className }) {
+  return <AnimatedCounter value={value} suffix={suffix} prefix={prefix} duration={duration} className={className} />;
 }
 
 // Card hover-lift wrapper (subtle spring so cards feel interactive).
@@ -558,6 +623,7 @@ export default function HomePage() {
     services = [],
     news = [],
     stories = [],
+    causes = [],
     impactCounters = [],
     about: aboutRaw = null,
     gallery: galleryRaw = null,
@@ -585,20 +651,45 @@ export default function HomePage() {
     ? about
     : { heading: about.heading || "About GBSKS", subheading: about.subheading, story: org.about };
 
-  // CMS-controlled impact cards; a safe dictionary fallback keeps the bar
-  // populated on a fresh install before the Super Admin edits the counters.
-  const impactCards = impactCounters.length
-    ? impactCounters
+  // Impact cards — 100% controlled by Super Admin -> Website CMS -> Impact
+  // Counters (add / edit / delete / reorder; each card has label, icon, value and
+  // suffix). Only when NO active counter exists yet do the 4 default cards show.
+  const cmsCounters = (Array.isArray(impactCounters) ? impactCounters : [])
+    .filter((c) => c && c.isActive !== false && c.label)
+    .sort((a, b) => (a.order || 0) - (b.order || 0));
+  const impactCards = cmsCounters.length
+    ? cmsCounters
     : [
-        { label: t("stat.branches"), icon: "building", value: stats.branches },
-        { label: t("stat.students"), icon: "school", value: stats.students },
-        { label: t("stat.trainees"), icon: "training", value: stats.trainees },
-        { label: t("stat.patients"), icon: "medical", value: stats.patients },
+        { label: "Total Branches (All Projects)", icon: "building", value: stats.branches || 0 },
+        { label: "Graduated School Students", icon: "school", value: stats.students || 0 },
+        { label: "Training Course Graduates", icon: "training", value: stats.trainees || 0 },
+        { label: "Total Patients Served", icon: "patients", value: stats.patients || 0 },
       ];
 
+  // Notice Board = notices from the panel-scoped /news feed (public panel only).
   const newsItems = allNews.length ? allNews : news;
   const notices = newsItems.filter((n) => String(n.category || "").toLowerCase() === "notice");
-  const newsEvents = newsItems.filter((n) => String(n.category || "").toLowerCase() !== "notice");
+
+  // Latest News & Events — active CMS items from homeData.news (topped up by the
+  // /news feed so a notice among the latest four never crowds them out). Notices
+  // live on the Notice Board; items targeted only at other panels are skipped.
+  const seenNews = new Set();
+  const latestNews = [...(Array.isArray(news) ? news : []), ...allNews]
+    .filter((n) => {
+      const key = n?._id || n?.slug;
+      if (!n || !n.title || n.isActive === false || seenNews.has(key)) return false;
+      seenNews.add(key);
+      if (String(n.category || "").toLowerCase() === "notice") return false;
+      const panels = Array.isArray(n.targetPanels) ? n.targetPanels : [];
+      return panels.length === 0 || panels.includes("public");
+    })
+    .sort((a, b) => new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0))
+    .slice(0, 6);
+
+  // Active success stories / donation causes (hidden entirely when none).
+  const activeStories = (Array.isArray(stories) ? stories : []).filter((s) => s && s.isActive !== false && (s.story || s.title)).slice(0, 6);
+  const activeCauses = (Array.isArray(causes) ? causes : []).filter((c) => c && c.isActive !== false && c.title).slice(0, 6);
+  const fmtMoney = (v) => (money ? money(v) : `৳ ${Number(v || 0).toLocaleString("en-US")}`);
 
   // Active CMS services (GET /api/public/home -> services) for the "Our
   // Services & Welfare Programmes" grid. Inactive / untitled entries are skipped.
@@ -619,22 +710,24 @@ export default function HomePage() {
       {/* 1. Hero banner slider — multiple dynamic CMS slides, auto-rotating. */}
       <HeroSlider slides={slides} org={org} page={page} t={t} />
 
-      {/* 2. Live Impact Counter Bar — 100% CMS-controlled cards with animated
-             count-up. Each card is either a live DB count or a custom value. */}
+      {/* 2. Live Impact Counter Bar — 100% CMS-controlled cards (Impact Counters
+             tab) with a smooth AnimatedCounter count-up when scrolled into view. */}
       <section className="border-b bg-muted/40">
         <div className="mx-auto max-w-7xl px-4 py-10">
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             {impactCards.map((c, i) => {
-              const Icon = IMPACT_ICON[c.icon] || Building2;
+              const Icon = IMPACT_ICON[String(c.icon || "").trim().toLowerCase()] || Building2;
               return (
-                <Reveal key={c._id || c.label || i} delay={i * 0.07}>
-                  <HoverLift>
-                    <Card className="p-5">
-                      <Icon className={`h-6 w-6 mb-2 ${IMPACT_ACCENTS[i % IMPACT_ACCENTS.length]}`} />
-                      <div className="text-3xl font-extrabold">
-                        <CountUp value={c.value} suffix={c.suffix || ""} />
+                <Reveal key={c._id || c.label || i} delay={i * 0.07} className="h-full">
+                  <HoverLift className="h-full">
+                    <Card className="p-5 h-full">
+                      <div className={`mb-3 flex h-11 w-11 items-center justify-center rounded-xl ${IMPACT_TINTS[i % IMPACT_TINTS.length]}`}>
+                        <Icon className="h-6 w-6" />
                       </div>
-                      <div className="text-sm text-muted-foreground mt-0.5">{c.label}</div>
+                      <div className="text-3xl md:text-4xl font-extrabold tabular-nums">
+                        <AnimatedCounter value={c.value} prefix={c.prefix || ""} suffix={c.suffix || ""} />
+                      </div>
+                      <div className="text-sm text-muted-foreground mt-1">{c.label}</div>
                     </Card>
                   </HoverLift>
                 </Reveal>
@@ -735,94 +828,116 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 4. Notice Board & Recent News (2-column split) */}
+      {/* 4. Notice Board — live notices for the public panel. */}
       <section className="bg-muted/40 border-y">
-        <div className="mx-auto max-w-7xl px-4 py-14">
-          <div className="grid lg:grid-cols-2 gap-10">
-            {/* Live Notice Board */}
-            <Reveal>
-              <div>
-                <div className="flex items-center gap-2 mb-5">
-                  <Megaphone className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                  <h2 className="text-2xl font-bold">{t("home.noticeBoard")}</h2>
-                </div>
-                {notices.length === 0 ? (
-                  <Card className="p-6 text-sm text-muted-foreground">{t("home.noticesEmpty")}</Card>
-                ) : (
-                  <Card className="divide-y">
-                    {notices.slice(0, 5).map((n) => (
-                      <div key={n._id} className="flex items-center gap-3 p-4">
-                        <div className="h-9 w-9 rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                          <Megaphone className="h-4 w-4" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="font-medium truncate">{n.title}</p>
-                          <span className="text-xs text-muted-foreground">{date(n.publishedAt)}</span>
-                        </div>
-                        <Link to={`/site/news/${n.slug}`} className="text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:underline shrink-0">
-                          View
-                        </Link>
+        <div className="mx-auto max-w-4xl px-4 py-14">
+          <Reveal>
+            <div>
+              <div className="flex items-center gap-2 mb-5">
+                <Megaphone className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                <h2 className="text-2xl font-bold">{t("home.noticeBoard")}</h2>
+              </div>
+              {notices.length === 0 ? (
+                <Card className="p-6 text-sm text-muted-foreground">{t("home.noticesEmpty")}</Card>
+              ) : (
+                <Card className="divide-y">
+                  {notices.slice(0, 5).map((n) => (
+                    <div key={n._id} className="flex items-center gap-3 p-4">
+                      <div className="h-9 w-9 rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <Megaphone className="h-4 w-4" />
                       </div>
-                    ))}
-                  </Card>
-                )}
-              </div>
-            </Reveal>
-
-            {/* News & Events */}
-            <Reveal delay={0.1}>
-              <div>
-                <div className="flex items-center gap-2 mb-5">
-                  <CalendarDays className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                  <h2 className="text-2xl font-bold">{t("home.newsEvents")}</h2>
-                </div>
-                {newsEvents.length === 0 ? (
-                  <Card className="p-6 text-sm text-muted-foreground">{t("home.newsEmpty")}</Card>
-                ) : (
-                  <div className="space-y-4">
-                    {newsEvents.slice(0, 4).map((n) => (
-                      <Link key={n._id} to={`/site/news/${n.slug}`} className="block">
-                        <Card className="p-4 flex gap-4 hover:shadow-md transition-shadow">
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <Badge variant="secondary" className="capitalize">{n.category || "news"}</Badge>
-                              <span className="text-xs text-muted-foreground">{date(n.publishedAt)}</span>
-                            </div>
-                            <h3 className="font-medium mt-1 truncate">{n.title}</h3>
-                            {n.excerpt && <p className="text-sm text-muted-foreground line-clamp-2">{n.excerpt}</p>}
-                          </div>
-                        </Card>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium truncate">{n.title}</p>
+                        <span className="text-xs text-muted-foreground">{date(n.publishedAt)}</span>
+                      </div>
+                      <Link to={`/site/news/${n.slug}`} className="text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:underline shrink-0">
+                        View
                       </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </Reveal>
-          </div>
+                    </div>
+                  ))}
+                </Card>
+              )}
+            </div>
+          </Reveal>
         </div>
       </section>
 
-      {/* 5. Success Stories — CMS-authored community impact cards. */}
-      <section>
-        <div className="mx-auto max-w-7xl px-4 py-14">
-          <Reveal className="text-center mb-8">
-            <h2 className="text-2xl md:text-3xl font-bold">{t("home.successStories")}</h2>
-          </Reveal>
-          {stories.length === 0 ? (
-            <Card className="p-6 text-sm text-muted-foreground text-center max-w-2xl mx-auto">{t("home.storiesEmpty")}</Card>
-          ) : (
+      {/* 4b. Latest News & Events — every active item added under CMS -> News &
+             Events. Hidden automatically while there are 0 active items. */}
+      {latestNews.length > 0 && (
+        <section id="news" className="scroll-mt-20">
+          <div className="mx-auto max-w-7xl px-4 py-14">
+            <Reveal className="text-center mb-8">
+              <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">Stay updated</p>
+              <h2 className="text-2xl md:text-3xl font-bold">Latest News &amp; Events</h2>
+            </Reveal>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {latestNews.map((n, i) => (
+                <Reveal key={n._id || n.slug || i} delay={(i % 3) * 0.07} className="h-full">
+                  <HoverLift className="h-full">
+                    <Link to={`/site/news/${n.slug}`} className="block h-full">
+                      <Card className="flex h-full flex-col overflow-hidden p-0">
+                        <div className="group aspect-video overflow-hidden bg-muted">
+                          {n.image ? (
+                            <img src={n.image} alt={n.title} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-emerald-600/20 to-slate-900/20">
+                              <Newspaper className="h-10 w-10 text-emerald-700 dark:text-emerald-400" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex flex-1 flex-col p-5">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                            <Badge variant="secondary" className="capitalize">{n.category || "news"}</Badge>
+                            <CalendarDays className="h-3.5 w-3.5" />
+                            <span>{date(n.publishedAt)}</span>
+                          </div>
+                          <h3 className="mt-2 font-semibold line-clamp-2">{n.title}</h3>
+                          {n.excerpt && <p className="mt-1 flex-1 text-sm text-muted-foreground line-clamp-3">{n.excerpt}</p>}
+                          <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+                            Read more <ArrowRight className="h-4 w-4" />
+                          </span>
+                        </div>
+                      </Card>
+                    </Link>
+                  </HoverLift>
+                </Reveal>
+              ))}
+            </div>
+            <div className="mt-8 text-center">
+              <Button asChild variant="outline"><Link to="/site/news">All news &amp; events <ArrowRight className="h-4 w-4" /></Link></Button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 5. Success Stories — CMS-authored community impact cards. Hidden
+             automatically while there are 0 active stories. */}
+      {activeStories.length > 0 && (
+        <section id="stories" className="scroll-mt-20 bg-muted/40 border-y">
+          <div className="mx-auto max-w-7xl px-4 py-14">
+            <Reveal className="text-center mb-8">
+              <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">Voices of impact</p>
+              <h2 className="text-2xl md:text-3xl font-bold">{t("home.successStories")}</h2>
+            </Reveal>
             <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {stories.slice(0, 6).map((s, i) => (
-                <Reveal key={s._id} delay={i * 0.06}>
+              {activeStories.map((s, i) => (
+                <Reveal key={s._id || s.title || i} delay={(i % 3) * 0.07} className="h-full">
                   <HoverLift className="h-full">
                     <Card className="p-6 flex flex-col h-full">
                       <Quote className="h-6 w-6 text-emerald-600/60 mb-3" />
-                      <p className="text-sm text-muted-foreground flex-1">{s.story}</p>
-                      <div className="mt-4 flex items-center gap-2">
-                        <Award className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                        <div className="leading-tight">
-                          <div className="text-sm font-semibold">{s.personName || s.title}</div>
-                          {s.title && s.personName && <div className="text-xs text-muted-foreground">{s.title}</div>}
+                      <p className="text-sm text-muted-foreground flex-1 whitespace-pre-line line-clamp-6">{s.story}</p>
+                      <div className="mt-4 flex items-center gap-3">
+                        {s.photo ? (
+                          <img src={s.photo} alt={s.personName || s.title} loading="lazy" className="h-12 w-12 rounded-full border object-cover" />
+                        ) : (
+                          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-600/10 text-emerald-700 dark:text-emerald-400">
+                            <Award className="h-5 w-5" />
+                          </div>
+                        )}
+                        <div className="min-w-0 leading-tight">
+                          <div className="truncate text-sm font-semibold">{s.personName || s.title}</div>
+                          {s.title && s.personName && <div className="truncate text-xs text-muted-foreground">{s.title}</div>}
                         </div>
                       </div>
                     </Card>
@@ -830,9 +945,72 @@ export default function HomePage() {
                 </Reveal>
               ))}
             </div>
-          )}
-        </div>
-      </section>
+          </div>
+        </section>
+      )}
+
+      {/* 5a. Donation Causes — active CMS causes with a live progress bar.
+             Hidden automatically while there are 0 active causes. */}
+      {activeCauses.length > 0 && (
+        <section id="causes" className="scroll-mt-20">
+          <div className="mx-auto max-w-7xl px-4 py-14">
+            <Reveal className="text-center mb-8">
+              <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">Make a difference</p>
+              <h2 className="text-2xl md:text-3xl font-bold">Donation Causes</h2>
+            </Reveal>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {activeCauses.map((c, i) => {
+                const goal = Number(c.targetAmount) || 0;
+                const raised = Number(c.collectedAmount) || 0;
+                const pct = goal > 0 ? Math.min(100, Math.round((raised / goal) * 100)) : 0;
+                return (
+                  <Reveal key={c._id || c.title || i} delay={(i % 3) * 0.07} className="h-full">
+                    <HoverLift className="h-full">
+                      <Card className="flex h-full flex-col overflow-hidden p-0">
+                        <div className="group aspect-video overflow-hidden bg-muted">
+                          {c.image ? (
+                            <img src={c.image} alt={c.title} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-rose-500/20 to-amber-500/20">
+                              <Heart className="h-10 w-10 text-rose-600 dark:text-rose-400" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex flex-1 flex-col p-5">
+                          <h3 className="font-semibold text-lg line-clamp-2">{c.title}</h3>
+                          {c.description && <p className="mt-1 flex-1 text-sm text-muted-foreground line-clamp-3">{c.description}</p>}
+                          {(goal > 0 || raised > 0) && (
+                            <div className="mt-4">
+                              {goal > 0 && (
+                                <div className="h-2 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+                                  <motion.div
+                                    className="h-full rounded-full bg-emerald-600"
+                                    initial={{ width: 0 }}
+                                    whileInView={{ width: `${pct}%` }}
+                                    viewport={{ once: true }}
+                                    transition={{ duration: 1.1, ease: "easeOut", delay: 0.15 }}
+                                  />
+                                </div>
+                              )}
+                              <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                                <span>Raised <b className="text-foreground">{fmtMoney(raised)}</b></span>
+                                {goal > 0 && <span>{pct}% of {fmtMoney(goal)}</span>}
+                              </div>
+                            </div>
+                          )}
+                          <Button asChild className="mt-5 bg-emerald-600 text-white hover:bg-emerald-700">
+                            <Link to="/site/donate"><Heart className="h-4 w-4" /> Donate now</Link>
+                          </Button>
+                        </div>
+                      </Card>
+                    </HoverLift>
+                  </Reveal>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 5b. Photo Gallery — 4-column grid showing the latest 8 CMS photos
              (image + heading + paragraph), each clickable for a lightbox view.

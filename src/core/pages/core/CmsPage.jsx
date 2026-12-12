@@ -88,6 +88,40 @@ const ITEM_LABELS = {
 const HERO_MAX_SLIDES = 5;       // hero background images
 const ABOUT_MAX_IMAGES = 10;     // About slider images
 
+// Impact Counter cards (home page, right under the hero). Icon keys must match
+// the HomePage icon map; metrics must match the backend's live-count names.
+const COUNTER_ICON_OPTIONS = [
+  { value: "building", label: "Building (branches)" },
+  { value: "school", label: "Graduation cap (school)" },
+  { value: "training", label: "Briefcase (training)" },
+  { value: "medical", label: "Stethoscope (medical)" },
+  { value: "patients", label: "Stethoscope (patients)" },
+  { value: "heart", label: "Heart" },
+  { value: "donor", label: "Heart (donors)" },
+  { value: "staff", label: "People (staff)" },
+  { value: "award", label: "Award" },
+];
+const COUNTER_METRIC_OPTIONS = [
+  { value: "branches", label: "Total branches (all projects)" },
+  { value: "schoolBranches", label: "School branches" },
+  { value: "trainingBranches", label: "Training branches" },
+  { value: "medicalBranches", label: "Medical branches" },
+  { value: "students", label: "School students" },
+  { value: "trainees", label: "Training trainees / graduates" },
+  { value: "studentsTrainees", label: "Students + trainees" },
+  { value: "patients", label: "Patients served" },
+  { value: "donors", label: "Registered donors" },
+  { value: "staff", label: "Staff" },
+];
+// The 4 default cards the Home page shows until counters exist. The "Add the 4
+// default cards" button creates them as normal, fully editable counters.
+const DEFAULT_COUNTERS = [
+  { label: "Total Branches (All Projects)", icon: "building", metric: "branches" },
+  { label: "Graduated School Students", icon: "school", metric: "students" },
+  { label: "Training Course Graduates", icon: "training", metric: "trainees" },
+  { label: "Total Patients Served", icon: "patients", metric: "patients" },
+];
+
 const RESOURCES = {
   pages: {
     label: "Pages", resource: () => api.cmsPages, searchable: true, searchKey: "title",
@@ -190,21 +224,31 @@ const RESOURCES = {
     label: "Impact Counters", resource: () => api.cmsImpactCounters, searchable: true,
     columns: [
       { key: "label", header: "Label", render: (r) => <span className="font-medium">{r.label}</span> },
-      { key: "valueType", header: "Source", render: (r) => <span className="text-xs rounded bg-muted px-1.5 py-0.5">{r.valueType === "custom" ? "Custom" : "Auto"}</span> },
-      { key: "metric", header: "Value", render: (r) => (r.valueType === "custom" ? `Manual: ${Number(r.value || 0).toLocaleString()}` : (r.metric || "—")) },
+      { key: "icon", header: "Icon", render: (r) => <span className="text-xs rounded bg-muted px-1.5 py-0.5">{r.icon || "building"}</span> },
+      { key: "valueType", header: "Source", render: (r) => <span className="text-xs rounded bg-muted px-1.5 py-0.5">{r.valueType === "custom" ? "Custom" : "Live"}</span> },
+      {
+        key: "metric", header: "Shows",
+        render: (r) => (r.valueType === "custom"
+          ? `${Number(r.value || 0).toLocaleString("en-US")}${r.suffix || ""}`
+          : `Live: ${r.metric || "—"}${r.suffix || ""}`),
+      },
       { key: "order", header: "Order" },
       { key: "isActive", header: "Status", render: (r) => <StatusBadge status={r.isActive === false ? "inactive" : "active"} /> },
     ],
     fields: [
-      { name: "label", label: "Label", required: true, span: 2 },
-      { name: "icon", label: "Icon key", hint: "school | training | medical | heart | staff | award | building | donor | patients" },
-      { name: "valueType", label: "Value source", type: "select", options: [{ value: "auto", label: "Auto (live DB count)" }, { value: "custom", label: "Custom value" }] },
-      { name: "metric", label: "Auto metric", span: 2, hint: "Used when source = Auto. e.g. schoolBranches, medicalBranches, trainingBranches, branches, donors, staff, studentsTrainees, students, trainees, patients" },
-      { name: "value", label: "Custom value", type: "number", hint: "Used when source = Custom." },
-      { name: "suffix", label: "Suffix", hint: "Optional, e.g. + or %" },
-      { name: "order", label: "Order", type: "number" },
+      { name: "label", label: "Label", required: true, span: 2, hint: "Text under the number, e.g. Training Course Graduates" },
+      { name: "icon", label: "Icon", type: "select", default: "building", options: COUNTER_ICON_OPTIONS },
+      { name: "valueType", label: "Value source", type: "select", default: "custom", options: [{ value: "custom", label: "Custom number (I type it)" }, { value: "auto", label: "Live count from the database" }] },
+      { name: "value", label: "Number", type: "number", default: 0, showIf: (f) => f.valueType !== "auto", hint: "Counts up from 0 to this number, e.g. 3100 → 3,100" },
+      { name: "metric", label: "Live metric", type: "select", default: "", showIf: (f) => f.valueType === "auto", options: COUNTER_METRIC_OPTIONS },
+      { name: "suffix", label: "Suffix", hint: "Optional, shown after the number, e.g. +  or  %  or  K+" },
+      { name: "order", label: "Order", type: "number", hint: "1 = first card" },
       { name: "isActive", label: "Active", type: "checkbox" },
     ],
+    // Old drafts / blank selects must never save an empty source (which the API
+    // resolves to a live metric of "" = 0).
+    normalize: (f) => ({ ...f, valueType: f.valueType || "custom", icon: f.icon || "building" }),
+    validate: (f) => ((f.valueType || "custom") === "auto" && !f.metric ? "Choose which live metric this card should show." : ""),
   },
   gallery: {
     label: "Gallery", resource: () => api.cmsGallery, searchable: true,
@@ -1035,7 +1079,8 @@ export default function CmsPage({ projectSlug = "" } = {}) {
   const openCreate = () => {
     const blank = {};
     config.fields.forEach((f) => {
-      blank[f.name] = f.type === "checkbox" ? true : f.type === "number" ? 0 : (f.type === "sections" || f.type === "multiselect" || f.type === "slides") ? [] : "";
+      blank[f.name] = f.default !== undefined ? f.default
+        : f.type === "checkbox" ? true : f.type === "number" ? 0 : (f.type === "sections" || f.type === "multiselect" || f.type === "slides") ? [] : "";
     });
     const draft = readDraft(draftScope, tab, "new");
     setForm(draft || blank);
@@ -1070,9 +1115,12 @@ export default function CmsPage({ projectSlug = "" } = {}) {
 
   const save = async (e) => {
     e.preventDefault();
+    const problem = config.validate ? config.validate(form) : "";
+    if (problem) { toast.error(problem); return; }
+    const source = config.normalize ? config.normalize(form) : form;
     let payload = {};
     for (const f of config.fields) {
-      let value = form[f.name];
+      let value = source[f.name];
       if (f.type === "json") {
         if (value && value.trim()) {
           try { value = JSON.parse(value); }
@@ -1125,6 +1173,23 @@ export default function CmsPage({ projectSlug = "" } = {}) {
     }
   };
 
+  // One click creates the 4 default Impact Counter cards as normal, editable rows.
+  const seedDefaultCounters = async () => {
+    if (!window.confirm("Create the 4 default impact cards? You can edit or delete each one afterwards.")) return;
+    try {
+      for (let i = 0; i < DEFAULT_COUNTERS.length; i += 1) {
+        const d = DEFAULT_COUNTERS[i];
+        // eslint-disable-next-line no-await-in-loop
+        await api.cmsImpactCounters.create({ label: d.label, icon: d.icon, valueType: "auto", metric: d.metric, value: 0, suffix: "", order: i + 1, isActive: true });
+      }
+      toast.success("Default impact cards created.");
+      load();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Could not create the default cards.");
+      load();
+    }
+  };
+
   const columns = [
     ...(config?.columns || []),
     {
@@ -1143,7 +1208,14 @@ export default function CmsPage({ projectSlug = "" } = {}) {
       <PageHeader
         title="Website CMS"
         subtitle={scopedPages ? "Edit this project's landing page — every block is stored in the database and goes live immediately" : "Edit the Main, PHCTP and Primary Health Care landing pages — changes go live immediately"}
-        actions={config && !(scopedPages && tab === "pages") ? <Button onClick={openCreate}><Plus className="h-4 w-4" /> New {config.label.replace(/s$/, "").toLowerCase()}</Button> : undefined}
+        actions={config && !(scopedPages && tab === "pages") ? (
+          <div className="flex flex-wrap gap-2">
+            {tab === "impactCounters" && !loading && !loadError && rows.length === 0 && (
+              <Button variant="outline" onClick={seedDefaultCounters}>Add the 4 default cards</Button>
+            )}
+            <Button onClick={openCreate}><Plus className="h-4 w-4" /> New {config.label.replace(/s$/, "").toLowerCase()}</Button>
+          </div>
+        ) : undefined}
       />
 
       <div className="flex flex-wrap gap-1 mb-4 border-b">
@@ -1201,7 +1273,7 @@ export default function CmsPage({ projectSlug = "" } = {}) {
         }
       >
         <form onSubmit={save} className="grid sm:grid-cols-2 gap-4">
-          {(config?.fields || []).map((f) => (
+          {(config?.fields || []).filter((f) => !f.showIf || f.showIf(form)).map((f) => (
             <FormField key={f.name} label={f.label} required={f.required} hint={f.hint} className={f.span === 2 ? "sm:col-span-2" : ""}>
               {f.type === "textarea" ? (
                 <Textarea value={form[f.name] ?? ""} onChange={(e) => setForm({ ...form, [f.name]: e.target.value })} rows={4} />
