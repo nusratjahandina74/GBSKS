@@ -936,7 +936,6 @@ export default function CmsPage({ projectSlug = "" } = {}) {
   const [loadError, setLoadError] = useState(false);
   const [waking, setWaking] = useState(false);
   const loadSeq = useRef(0);
-  const firstTabRun = useRef(true);
   const lastSlug = useRef(slugParam);
   // Draft backup is scoped per project + tab + row so editors never collide.
   const draftScope = projectSlug || "core";
@@ -983,11 +982,25 @@ export default function CmsPage({ projectSlug = "" } = {}) {
       });
   };
 
-  useEffect(() => {
-    if (firstTabRun.current) { firstTabRun.current = false; return; }
-    setPage(1);
+  // ROOT-CAUSE FIX (Services / News / ... showed "Nothing here yet"):
+  // `q` is seeded from the URL (?slug=home) for the Pages tab. The old code
+  // reset q/page in a SEPARATE effect after a tab switch, but the load effect
+  // ran in the same commit with the OLD closure — so the first fetch of the new
+  // tab was `GET /core/cms/services?q=home` (matches nothing -> empty list).
+  // Create/Delete later called load() from a fresh render (q === "") which is why
+  // the records "suddenly appeared". Now every tab switch resets q/page/rows in
+  // the SAME state batch as the tab itself, so the very first fetch is correct.
+  const changeTab = (next) => {
+    if (next === tab) return;
     setQ("");
-  }, [tab]);
+    setPage(1);
+    setRows([]);
+    setMeta({ page: 1, pages: 1, total: 0 });
+    setLoadError(false);
+    setLoading(true);
+    setTab(next);
+  };
+
   useEffect(() => {
     load();
     return () => { loadSeq.current += 1; }; // drop any in-flight response on tab/page change
@@ -1095,6 +1108,13 @@ export default function CmsPage({ projectSlug = "" } = {}) {
     try {
       const res = await config.resource().remove(row._id);
       if (res?.success === false) { toast.error(res.message || "Could not delete."); return; }
+      if (res?.mode !== "hard") {
+        // The server answered "deactivated" (or without mode): it is still running
+        // the OLD crudController/routes. Do not pretend it was deleted.
+        toast.error("Server did not delete this item permanently — the backend is still running the old version. Redeploy Render.");
+        load();
+        return;
+      }
       dropRowFromUi(row);
       toast.success("Deleted permanently.");
       if (rows.length <= 1 && page > 1) setPage((p) => p - 1); // last row of a page -> go back one page
@@ -1130,7 +1150,7 @@ export default function CmsPage({ projectSlug = "" } = {}) {
         {TABS.map((t) => (
           <button
             key={t}
-            onClick={() => setTab(t)}
+            onClick={() => changeTab(t)}
             className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
           >
             {TAB_LABELS[t]}

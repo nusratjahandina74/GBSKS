@@ -23,13 +23,50 @@ import { API_BASE_URL } from "../../api/baseUrl.js";
 const CORE_USER_KEY = "coreUser";
 const CORE_ROLE_KEY = "coreRole";
 
+// ---------------------------------------------------------------------------
+// WHY F5 USED TO LOG YOU OUT (root causes, in the original code):
+//  1) The access token lived ONLY in memory, so every reload had to be rescued by
+//     the httpOnly refresh cookie. On Vercel -> Render that cookie is cross-site;
+//     if it is not sent/accepted the refresh answers 401 and the session ends.
+//  2) "Am I logged in?" depended solely on the `coreUser` localStorage entry,
+//     which login wrote as `setCoreUser(data.user || null)` — if the login payload
+//     had no `user`, that REMOVED the entry, so after F5 the guard saw "nobody".
+// Fixes: the access token is mirrored to sessionStorage (survives F5, dies with the
+// tab) and a separate durable "session hint" flag is kept until an explicit 401.
+// Set PERSIST_ACCESS_TOKEN to false to go back to memory-only tokens.
+// ---------------------------------------------------------------------------
+const PERSIST_ACCESS_TOKEN = true;
+const CORE_TOKEN_KEY = "coreAccessToken";   // sessionStorage
+const CORE_HINT_KEY = "coreSessionHint";    // localStorage
+
 let accessToken = null;
 let inflight = null;
 let cachedUser = null;
 
-export const getCoreToken = () => accessToken;
-export const setCoreToken = (token) => { accessToken = token || null; };
-export const clearCoreToken = () => { accessToken = null; inflight = null; };
+const readSession = (key) => { try { return sessionStorage.getItem(key); } catch { return null; } };
+const writeSession = (key, val) => { try { if (val) sessionStorage.setItem(key, val); else sessionStorage.removeItem(key); } catch { /* ignore */ } };
+const writeHint = (on) => { try { if (on) localStorage.setItem(CORE_HINT_KEY, "1"); else localStorage.removeItem(CORE_HINT_KEY); } catch { /* ignore */ } };
+const readHint = () => { try { return localStorage.getItem(CORE_HINT_KEY) === "1"; } catch { return false; } };
+
+export const getCoreToken = () => {
+  if (accessToken) return accessToken;
+  if (PERSIST_ACCESS_TOKEN) {
+    const stored = readSession(CORE_TOKEN_KEY);
+    if (stored) { accessToken = stored; return stored; }
+  }
+  return null;
+};
+export const setCoreToken = (token) => {
+  accessToken = token || null;
+  if (PERSIST_ACCESS_TOKEN) writeSession(CORE_TOKEN_KEY, accessToken);
+  if (accessToken) writeHint(true);
+};
+export const clearCoreToken = () => {
+  accessToken = null;
+  inflight = null;
+  writeSession(CORE_TOKEN_KEY, null);
+  writeHint(false);
+};
 
 export const setCoreUser = (user) => {
   cachedUser = user || null;
@@ -63,7 +100,7 @@ export const getCoreRole = () => {
   try { return localStorage.getItem(CORE_ROLE_KEY); } catch { return null; }
 };
 
-export const isCoreLoggedIn = () => !!getCoreToken() || !!getCoreUser();
+export const isCoreLoggedIn = () => !!getCoreToken() || !!getCoreUser() || readHint();
 
 // ---------------------------------------------------------------------------
 // Error classification
@@ -98,7 +135,7 @@ const core = axios.create({
 const isCoreAuthUrl = (url = "") => /\/core\/auth\/(login|refresh|logout)/.test(url);
 // Every /core/auth/* call manages its own retries (coreMe / coreLogin / refresh).
 const isAnyCoreAuthUrl = (url = "") => /\/core\/auth\//.test(url);
-const hasCoreSessionHint = () => !!getCoreUser();
+const hasCoreSessionHint = () => !!getCoreUser() || readHint();
 const isSafeMethod = (method = "get") => ["get", "head", "options"].includes(String(method).toLowerCase());
 
 // Refresh the access token. Transient failures (cold start) are retried with
@@ -118,7 +155,10 @@ const doCoreRefresh = async () => {
   throw lastErr;
 };
 
-const endCoreSession = () => {
+// The ONLY place a session is destroyed. Called solely after an explicit 401.
+// The console line tells you exactly which request ended the session.
+const endCoreSession = (reason = "401", url = "") => {
+  try { console.warn(`[core] session ended by server: ${reason} ${url}`); } catch { /* ignore */ }
   clearCoreToken();
   setCoreUser(null);
 };
@@ -178,7 +218,7 @@ core.interceptors.response.use(
       } catch (refreshErr) {
         if (isUnauthorizedError(refreshErr)) {
           // The server explicitly rejected the refresh token: session is over.
-          endCoreSession();
+          endCoreSession("refresh rejected (401)", originalRequest?.url);
           redirectToLogin(originalRequest?.url);
           return Promise.reject(error);
         }
@@ -191,7 +231,7 @@ core.interceptors.response.use(
     // 3) Explicit 401 that cannot be recovered (auth endpoint, or a request that
     //    already retried with a fresh token) -> end the session.
     if (status === 401 && (authCall || originalRequest?._retry)) {
-      endCoreSession();
+      endCoreSession(authCall ? "auth endpoint 401" : "401 after fresh token", originalRequest?.url);
       redirectToLogin(originalRequest?.url);
     }
 

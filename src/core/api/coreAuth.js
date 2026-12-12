@@ -42,7 +42,12 @@ export const coreLogin = async (email, password, scope) => {
   const data = res.data || {};
   if (data.scope === "core" && data.token) {
     setCoreToken(data.token);
-    setCoreUser(data.user || null);
+    if (data.user) setCoreUser(data.user);
+    else {
+      // Never wipe the stored user because the payload had none — load it now so a
+      // reload (F5) still finds a session.
+      try { const me = await core.get("/core/auth/me"); if (me.data?.user) setCoreUser(me.data.user); } catch { /* coreMe() will retry later */ }
+    }
   }
   return data;
 };
