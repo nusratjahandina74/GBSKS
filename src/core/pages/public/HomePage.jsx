@@ -323,8 +323,8 @@ export function AboutBlock({ about: aboutProp = {} }) {
   // (and never render an empty gallery box).
   if (!hasImages) {
     return (
-      <div className="max-w-6xl mx-auto">
-        <Card className="p-6 md:p-8">{story}</Card>
+      <div className="w-full max-w-none">
+        <Card className="w-full max-w-none p-6 md:p-8">{story}</Card>
       </div>
     );
   }
@@ -842,9 +842,9 @@ export default function HomePage() {
              image slider (up to 10 images). Fed by the About CMS singleton. */}
       <section id="about" className="scroll-mt-20 border-b bg-muted/40">
         <div className="mx-auto max-w-7xl px-4 py-14">
-          <Reveal className="text-center max-w-3xl mx-auto mb-8">
-            <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">{aboutBlock.subheading || "Who we are"}</p>
-            <h2 className="text-2xl md:text-3xl font-bold">{aboutBlock.heading || "About GBSKS"}</h2>
+          <Reveal className="text-center mx-auto max-w-3xl mb-8">
+            <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400 text-center mx-auto">{aboutBlock.subheading || "Who we are"}</p>
+            <h2 className="text-2xl md:text-3xl font-bold text-center mx-auto">{aboutBlock.heading || "About GBSKS"}</h2>
           </Reveal>
           <AboutBlock about={aboutBlock} />
           <div className="mt-8 text-center">
@@ -1114,9 +1114,9 @@ export function Section({ title, subtitle, muted, action, centered = false, chil
       <div className="mx-auto max-w-7xl px-4 py-14">
         {centered ? (
           // Same header treatment as the "Donation Causes" section.
-          <div className="text-center max-w-3xl mx-auto mb-8">
-            {subtitle && <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">{subtitle}</p>}
-            <h2 className="text-2xl md:text-3xl font-bold">{title}</h2>
+          <div className="text-center mx-auto max-w-3xl mb-8">
+            {subtitle && <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400 text-center mx-auto">{subtitle}</p>}
+            <h2 className="text-2xl md:text-3xl font-bold text-center mx-auto">{title}</h2>
             {action && (
               <div className="mt-4">
                 <Button asChild variant="outline"><Link to={action.to}>{action.label} <ArrowRight className="h-4 w-4" /></Link></Button>
@@ -1236,8 +1236,8 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
   if (section.type === "text") {
     return (
       <Section title={section.title} subtitle={section.subtitle} centered>
-        <div className="max-w-6xl mx-auto">
-          <Card className="p-6 md:p-8 border-l-4 border-emerald-500 bg-white dark:bg-card">
+        <div className="w-full max-w-none">
+          <Card className="w-full max-w-none p-6 md:p-8 border-l-4 border-emerald-500 bg-white dark:bg-card">
             {section.body && <div className="text-muted-foreground leading-relaxed whitespace-pre-line">{section.body}</div>}
           </Card>
         </div>
@@ -1390,7 +1390,7 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
     });
     return (
       <Section title={section.title || "About us"} subtitle={section.subtitle} centered>
-        <div className="max-w-6xl mx-auto grid lg:grid-cols-3 gap-8">
+        <div className="w-full max-w-none grid lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-4">
             {section.body && <div className="text-muted-foreground leading-relaxed whitespace-pre-line">{section.body}</div>}
             {section.image && <img src={section.image} alt="" className="rounded-xl w-full object-cover border" />}
@@ -1442,14 +1442,14 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
     return (
       <Section title={section.title || "Message from the Chairman"} subtitle={section.subtitle} centered>
         {section.body && (
-          <div className="max-w-6xl mx-auto mb-8">
-            <Card className="p-6 md:p-8 border-l-4 border-emerald-500 bg-white dark:bg-card">
+          <div className="w-full max-w-none mb-8">
+            <Card className="w-full max-w-none p-6 md:p-8 border-l-4 border-emerald-500 bg-white dark:bg-card">
               <div className="text-muted-foreground leading-relaxed whitespace-pre-line">{section.body}</div>
             </Card>
           </div>
         )}
         {items.length > 0 && (
-          <div className="max-w-6xl mx-auto grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="w-full max-w-none grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {items.map((m, i) => (
               <HoverLift key={i} className="h-full">
                 <Card className="p-6 h-full flex flex-col">
@@ -1728,10 +1728,10 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
   if (section.type === "faq") {
     const items = (section.items || []).filter((it) => it && (it.title || it.text));
     return (
-      <Section title={section.title || "Frequently Asked Questions"} subtitle={section.subtitle}>
-        {section.body && <p className="text-muted-foreground mb-6 max-w-3xl">{section.body}</p>}
+      <Section title={section.title || "Frequently Asked Questions"} subtitle={section.subtitle} centered>
+        {section.body && <p className="text-muted-foreground mb-6 w-full max-w-none text-center">{section.body}</p>}
         {items.length > 0 && (
-          <div className="max-w-4xl mx-auto divide-y divide-border rounded-xl border bg-card shadow-sm">
+          <div className="w-full max-w-none divide-y divide-border rounded-xl border bg-card shadow-sm">
             {items.map((it, i) => {
               const isOpen = faqOpen === i;
               return (
@@ -1773,8 +1773,8 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
   return (
     <Section title={section.title} subtitle={section.subtitle} centered>
       {section.body && (
-        <div className="max-w-6xl mx-auto">
-          <Card className="p-6 md:p-8">
+        <div className="w-full max-w-none">
+          <Card className="w-full max-w-none p-6 md:p-8">
             <div className="text-muted-foreground leading-relaxed whitespace-pre-line">{section.body}</div>
           </Card>
         </div>
