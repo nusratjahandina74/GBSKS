@@ -28,7 +28,6 @@ import { wakeBackend, withRetry } from "../../api/warmup.js";
 //   4. Notice Board
 //   4b. Latest News & Events      (CMS news,    hidden when 0 active items)
 //   5. Success Stories            (CMS stories, hidden when 0 active items)
-//   5a. Donation Causes           (CMS causes,  hidden when 0 active items)
 //   5b. Gallery, then remaining CMS sections (chairman message, blog, FAQ, …)
 // Every word comes from GET /api/public/home (+ /news) — nothing is hard-coded.
 // All movement is driven by framer-motion so no part of the page looks static.
@@ -703,10 +702,8 @@ export default function HomePage() {
     .sort((a, b) => new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0))
     .slice(0, 6);
 
-  // Active success stories / donation causes (hidden entirely when none).
+  // Active success stories (hidden entirely when none).
   const activeStories = (Array.isArray(stories) ? stories : []).filter((s) => s && s.isActive !== false && (s.story || s.title)).slice(0, 6);
-  const activeCauses = (Array.isArray(causes) ? causes : []).filter((c) => c && c.isActive !== false && c.title).slice(0, 6);
-  const fmtMoney = (v) => (money ? money(v) : `৳ ${Number(v || 0).toLocaleString("en-US")}`);
 
   // Active CMS services (GET /api/public/home -> services) for the "Our
   // Services & Welfare Programmes" grid. Inactive / untitled entries are skipped.
@@ -969,69 +966,6 @@ export default function HomePage() {
                   </HoverLift>
                 </Reveal>
               ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* 5a. Donation Causes — active CMS causes with a live progress bar.
-             Hidden automatically while there are 0 active causes. */}
-      {activeCauses.length > 0 && (
-        <section id="causes" className="scroll-mt-20">
-          <div className="mx-auto max-w-7xl px-4 py-14">
-            <Reveal className="text-center mb-8">
-              <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">Make a difference</p>
-              <h2 className="text-2xl md:text-3xl font-bold">Donation Causes</h2>
-            </Reveal>
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {activeCauses.map((c, i) => {
-                const goal = Number(c.targetAmount) || 0;
-                const raised = Number(c.collectedAmount) || 0;
-                const pct = goal > 0 ? Math.min(100, Math.round((raised / goal) * 100)) : 0;
-                return (
-                  <Reveal key={c._id || c.title || i} delay={(i % 3) * 0.07} className="h-full">
-                    <HoverLift className="h-full">
-                      <Card className="flex h-full flex-col overflow-hidden p-0">
-                        <div className="group aspect-video overflow-hidden bg-muted">
-                          {c.image ? (
-                            <img src={c.image} alt={c.title} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-rose-500/20 to-amber-500/20">
-                              <Heart className="h-10 w-10 text-rose-600 dark:text-rose-400" />
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex flex-1 flex-col p-5">
-                          <h3 className="font-semibold text-lg line-clamp-2">{c.title}</h3>
-                          {c.description && <p className="mt-1 flex-1 text-sm text-muted-foreground line-clamp-3">{c.description}</p>}
-                          {(goal > 0 || raised > 0) && (
-                            <div className="mt-4">
-                              {goal > 0 && (
-                                <div className="h-2 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-                                  <motion.div
-                                    className="h-full rounded-full bg-emerald-600"
-                                    initial={{ width: 0 }}
-                                    whileInView={{ width: `${pct}%` }}
-                                    viewport={{ once: true }}
-                                    transition={{ duration: 1.1, ease: "easeOut", delay: 0.15 }}
-                                  />
-                                </div>
-                              )}
-                              <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                                <span>Raised <b className="text-foreground">{fmtMoney(raised)}</b></span>
-                                {goal > 0 && <span>{pct}% of {fmtMoney(goal)}</span>}
-                              </div>
-                            </div>
-                          )}
-                          <Button asChild className="mt-5 bg-emerald-600 text-white hover:bg-emerald-700">
-                            <Link to="/site/donate"><Heart className="h-4 w-4" /> Donate now</Link>
-                          </Button>
-                        </div>
-                      </Card>
-                    </HoverLift>
-                  </Reveal>
-                );
-              })}
             </div>
           </div>
         </section>

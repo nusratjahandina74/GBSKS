@@ -202,24 +202,6 @@ const RESOURCES = {
       { name: "isActive", label: "Active", type: "checkbox" },
     ],
   },
-  causes: {
-    label: "Donation Causes", resource: () => api.cmsCauses, searchable: true,
-    columns: [
-      { key: "title", header: "Title", render: (r) => <span className="font-medium">{r.title}</span> },
-      { key: "targetAmount", header: "Target", render: (r) => Number(r.targetAmount || 0).toLocaleString() },
-      { key: "collectedAmount", header: "Collected", render: (r) => Number(r.collectedAmount || 0).toLocaleString() },
-      { key: "isActive", header: "Status", render: (r) => <StatusBadge status={r.isActive === false ? "inactive" : "active"} /> },
-    ],
-    fields: [
-      { name: "title", label: "Title", required: true, span: 2 },
-      { name: "slug", label: "Slug", required: true, span: 2 },
-      { name: "description", label: "Description", type: "textarea", span: 2 },
-      { name: "image", label: "Image", type: "image", span: 2 },
-      { name: "targetAmount", label: "Target amount", type: "number" },
-      { name: "collectedAmount", label: "Collected amount", type: "number" },
-      { name: "isActive", label: "Active", type: "checkbox" },
-    ],
-  },
   impactCounters: {
     label: "Impact Counters", resource: () => api.cmsImpactCounters, searchable: true,
     columns: [
