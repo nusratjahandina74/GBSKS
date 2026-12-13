@@ -1,9 +1,14 @@
 import { useState, useEffect } from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
-import { Eye, EyeOff, LogIn } from "lucide-react";
+import { LogIn } from "lucide-react";
 import { coreLogin, coreRoleHomePath } from "../../api/coreAuth.js";
 import { clearCoreToken, setCoreUser } from "../../api/coreClient.js";
 import { setAccessToken } from "../../../api/tokenStore.js";
+import PasswordInput from "../../components/PasswordInput.jsx";
+import { isValidInternationalPhone, normalizePhone, PHONE_ERROR } from "../../utils/phone.js";
+
+const INPUT_CLS =
+  "w-full px-4 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none";
 
 // ---------------------------------------------------------------------------
 // Project-scoped login page. `scope` is sent to the backend so the login is
@@ -22,7 +27,6 @@ export default function ProjectLoginPage({ scope, title, subtitle, accent = "eme
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
@@ -58,10 +62,15 @@ export default function ProjectLoginPage({ scope, title, subtitle, accent = "eme
     e.preventDefault();
     setError("");
     setInfo("");
+    // Any country is welcome: "+" followed by 7–16 digits (e.g. +43…, +1…, +44…, +880…).
+    if (phone.trim() && !isValidInternationalPhone(phone)) {
+      setError(PHONE_ERROR);
+      return;
+    }
     setLoading(true);
     try {
       const { donorRegister } = await import("../../api/coreAuth.js");
-      const data = await donorRegister({ name, email, phone, password });
+      const data = await donorRegister({ name, email, phone: phone.trim() ? normalizePhone(phone) : "", password });
       if (data?.success) {
         setInfo("Donor account created. Please log in.");
         setMode("login");
@@ -129,17 +138,10 @@ export default function ProjectLoginPage({ scope, title, subtitle, accent = "eme
             </div>
             <div className="space-y-1.5">
               <label htmlFor="password" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Password</label>
-              <div className="relative">
-                <input
-                  id="password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-4 py-2.5 pr-11 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
-                  placeholder="••••••••" autoComplete="current-password" required
-                />
-                <button type="button" onClick={() => setShowPassword((v) => !v)} tabIndex={-1}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
-                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                </button>
-              </div>
+              <PasswordInput
+                id="password" value={password} onChange={(e) => setPassword(e.target.value)}
+                inputClassName={INPUT_CLS} placeholder="••••••••" autoComplete="current-password" required
+              />
             </div>
             <button type="submit" disabled={loading}
               className={`w-full ${accentBg} text-white font-bold py-2.5 px-4 rounded-lg shadow-md transition-colors disabled:opacity-60`}>
@@ -164,13 +166,15 @@ export default function ProjectLoginPage({ scope, title, subtitle, accent = "eme
               <label htmlFor="phone" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Phone (optional)</label>
               <input id="phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none"
-                placeholder="01XXXXXXXXX" />
+                placeholder="+43 660 1234567" autoComplete="tel" inputMode="tel" />
+              <p className="text-xs text-gray-500 dark:text-gray-400">Any country — include the country code, e.g. +43, +1, +44, +880.</p>
             </div>
             <div className="space-y-1.5">
               <label htmlFor="rpassword" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Password</label>
-              <input id="rpassword" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none"
-                placeholder="At least 8 chars with letters & numbers" required />
+              <PasswordInput
+                id="rpassword" value={password} onChange={(e) => setPassword(e.target.value)}
+                inputClassName={INPUT_CLS} placeholder="At least 8 chars with letters & numbers" autoComplete="new-password" required
+              />
             </div>
             <button type="submit" disabled={loading}
               className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-lg shadow-md transition-colors disabled:opacity-60">

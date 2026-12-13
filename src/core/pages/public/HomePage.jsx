@@ -16,6 +16,7 @@ import pub from "../../api/publicApi.js";
 import { appUrl } from "../../api/crossApp.js";
 import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
 import { useLang } from "../../context/LanguageContext.jsx";
+import { wakeBackend, withRetry } from "../../api/warmup.js";
 
 // ---------------------------------------------------------------------------
 // GBSKS NGO landing page. Section order is fixed by design (top → bottom):
@@ -321,7 +322,11 @@ export function AboutBlock({ about: aboutProp = {} }) {
   // Without any images yet: centre the About text across the full container
   // (and never render an empty gallery box).
   if (!hasImages) {
-    return <div className="max-w-4xl mx-auto">{story}</div>;
+    return (
+      <div className="max-w-6xl mx-auto">
+        <Card className="p-6 md:p-8">{story}</Card>
+      </div>
+    );
   }
   return (
     <div className="grid lg:grid-cols-2 gap-10 items-start">
@@ -495,20 +500,22 @@ function Skeleton({ className }) {
   );
 }
 
-function BrandPulse() {
+function BrandPulse({ slow = false }) {
   return (
-    <div className="mt-12 flex items-center gap-3">
+    <div className="mt-12 flex items-center gap-3" role="status" aria-live="polite">
       <span className="relative inline-flex h-10 w-10 items-center justify-center">
         <span className="absolute inset-0 rounded-full bg-emerald-500/40 animate-ping" />
         <span className="absolute inset-0 rounded-full border-2 border-white/25 border-t-emerald-400 animate-spin" />
         <span className="relative h-3 w-3 rounded-full bg-emerald-400" />
       </span>
-      <span className="text-sm font-medium text-slate-200">Loading website…</span>
+      <span className="text-sm font-medium text-slate-200">
+        {slow ? "Waking up the server… the first visit can take up to 30 seconds. Please wait, no need to reload." : "Loading website…"}
+      </span>
     </div>
   );
 }
 
-function HomeSkeleton() {
+function HomeSkeleton({ slow = false }) {
   return (
     <div className="min-h-screen" aria-busy="true" aria-label="Loading website">
       {/* Hero banner placeholder */}
@@ -525,7 +532,7 @@ function HomeSkeleton() {
               <Skeleton className="h-12 w-36 rounded-md bg-white/15" />
             </div>
           </div>
-          <BrandPulse />
+          <BrandPulse slow={slow} />
         </div>
       </section>
 
@@ -575,32 +582,43 @@ export default function HomePage() {
   const [data, setData] = useState(null);
   const [allNews, setAllNews] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [timedOut, setTimedOut] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  // 4-second cold-start guard: after 4s stop blocking and render the fallback
-  // hero + sections, then seamlessly hydrate with live CMS data when it lands.
-  useEffect(() => {
-    const id = setTimeout(() => setTimedOut(true), 4000);
-    return () => clearTimeout(id);
-  }, []);
-
+  // Cold-start handling (Render free tier needs ~20-30s to wake up):
+  //   • wakeBackend() pings the server immediately,
+  //   • /home and /news retry automatically (3 retries, exponential backoff),
+  //   • the skeleton stays up (with a "waking up" message after 3.5s) until the
+  //     first real response arrives — so nobody has to press F5.
   useEffect(() => {
     let alive = true;
+    setLoading(true);
+    setFailed(false);
+    setSlow(false);
+    wakeBackend();
+    const slowId = setTimeout(() => { if (alive) setSlow(true); }, 3500);
+
+    const retryOpts = { retries: 3, baseDelay: 1500 };
     Promise.all([
-      pub.get("/home").then((r) => r.data).catch(() => null),
+      withRetry(() => pub.get("/home", { timeout: 35000 }).then((r) => r.data), retryOpts).catch(() => null),
       // A fuller news list so the Notice Board and News & Events columns each
       // have enough rows (the /home payload only carries the latest four).
       // panel=public → only Public Website (Global) notices, never other panels.
-      pub.get("/news", { params: { panel: "public" } }).then((r) => r.data?.items || []).catch(() => []),
+      withRetry(() => pub.get("/news", { params: { panel: "public" }, timeout: 35000 }).then((r) => r.data?.items || []), retryOpts).catch(() => []),
     ])
       .then(([home, news]) => {
         if (!alive) return;
         setData(home);
         setAllNews(news);
+        setFailed(!home);
       })
-      .finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
-  }, []);
+      .finally(() => {
+        clearTimeout(slowId);
+        if (alive) setLoading(false);
+      });
+    return () => { alive = false; clearTimeout(slowId); };
+  }, [reloadKey]);
 
   // CMS blocks that are NOT one of the fixed sections above. `stats` and
   // `services` are dropped because the Impact Bar and the Services &
@@ -612,10 +630,9 @@ export default function HomePage() {
     [data],
   );
 
-  // Show the skeleton only during the first few seconds of warm-up. After the
-  // 4s guard we render the fallback hero & sections immediately (never blocking
-  // on a cold backend) and hydrate as soon as the live data lands.
-  if (loading && !timedOut) return <HomeSkeleton />;
+  // Keep the animated skeleton on screen until the first response (or the last
+  // retry) completes, so the visitor never sees an empty page.
+  if (loading) return <HomeSkeleton slow={slow} />;
 
   const {
     page = {},
@@ -707,6 +724,14 @@ export default function HomePage() {
 
   return (
     <div>
+      {failed && (
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 dark:bg-amber-900/20 dark:text-amber-200 dark:border-amber-800">
+          <div className="mx-auto max-w-7xl px-4 py-3 flex flex-wrap items-center justify-center gap-3 text-sm">
+            <span>The server is still starting up, so some live content could not load.</span>
+            <Button size="sm" variant="outline" onClick={() => setReloadKey((k) => k + 1)}>Try again</Button>
+          </div>
+        </div>
+      )}
       {/* 1. Hero banner slider — multiple dynamic CMS slides, auto-rotating. */}
       <HeroSlider slides={slides} org={org} page={page} t={t} />
 
@@ -817,7 +842,7 @@ export default function HomePage() {
              image slider (up to 10 images). Fed by the About CMS singleton. */}
       <section id="about" className="scroll-mt-20 border-b bg-muted/40">
         <div className="mx-auto max-w-7xl px-4 py-14">
-          <Reveal className="text-center mb-10">
+          <Reveal className="text-center max-w-3xl mx-auto mb-8">
             <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">{aboutBlock.subheading || "Who we are"}</p>
             <h2 className="text-2xl md:text-3xl font-bold">{aboutBlock.heading || "About GBSKS"}</h2>
           </Reveal>
@@ -1083,17 +1108,30 @@ function embedUrl(url) {
 }
 const isVideoLink = (link) => /youtu|vimeo|\.mp4|video|\/videos?\//i.test(String(link || ""));
 
-export function Section({ title, subtitle, muted, action, children }) {
+export function Section({ title, subtitle, muted, action, centered = false, children }) {
   return (
     <section className={muted ? "bg-muted/40 border-y" : ""}>
       <div className="mx-auto max-w-7xl px-4 py-14">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-          <div>
-            {subtitle && <p className="text-sm font-medium text-primary">{subtitle}</p>}
-            <h2 className="text-2xl font-bold">{title}</h2>
+        {centered ? (
+          // Same header treatment as the "Donation Causes" section.
+          <div className="text-center max-w-3xl mx-auto mb-8">
+            {subtitle && <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">{subtitle}</p>}
+            <h2 className="text-2xl md:text-3xl font-bold">{title}</h2>
+            {action && (
+              <div className="mt-4">
+                <Button asChild variant="outline"><Link to={action.to}>{action.label} <ArrowRight className="h-4 w-4" /></Link></Button>
+              </div>
+            )}
           </div>
-          {action && <Button asChild variant="outline"><Link to={action.to}>{action.label} <ArrowRight className="h-4 w-4" /></Link></Button>}
-        </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+            <div>
+              {subtitle && <p className="text-sm font-medium text-primary">{subtitle}</p>}
+              <h2 className="text-2xl font-bold">{title}</h2>
+            </div>
+            {action && <Button asChild variant="outline"><Link to={action.to}>{action.label} <ArrowRight className="h-4 w-4" /></Link></Button>}
+          </div>
+        )}
         {children}
       </div>
     </section>
@@ -1197,8 +1235,8 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
 
   if (section.type === "text") {
     return (
-      <Section title={section.title} subtitle={section.subtitle}>
-        <div className="max-w-5xl mx-auto">
+      <Section title={section.title} subtitle={section.subtitle} centered>
+        <div className="max-w-6xl mx-auto">
           <Card className="p-6 md:p-8 border-l-4 border-emerald-500 bg-white dark:bg-card">
             {section.body && <div className="text-muted-foreground leading-relaxed whitespace-pre-line">{section.body}</div>}
           </Card>
@@ -1351,8 +1389,8 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
       else highlights.push(it);
     });
     return (
-      <Section title={section.title || "About us"} subtitle={section.subtitle}>
-        <div className="grid lg:grid-cols-3 gap-8">
+      <Section title={section.title || "About us"} subtitle={section.subtitle} centered>
+        <div className="max-w-6xl mx-auto grid lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-4">
             {section.body && <div className="text-muted-foreground leading-relaxed whitespace-pre-line">{section.body}</div>}
             {section.image && <img src={section.image} alt="" className="rounded-xl w-full object-cover border" />}
@@ -1402,10 +1440,16 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
   if (section.type === "leadership") {
     const items = section.items || [];
     return (
-      <Section title={section.title || "Message from the Chairman"} subtitle={section.subtitle}>
-        {section.body && <p className="text-muted-foreground mb-6 max-w-3xl">{section.body}</p>}
+      <Section title={section.title || "Message from the Chairman"} subtitle={section.subtitle} centered>
+        {section.body && (
+          <div className="max-w-6xl mx-auto mb-8">
+            <Card className="p-6 md:p-8 border-l-4 border-emerald-500 bg-white dark:bg-card">
+              <div className="text-muted-foreground leading-relaxed whitespace-pre-line">{section.body}</div>
+            </Card>
+          </div>
+        )}
         {items.length > 0 && (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="max-w-6xl mx-auto grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {items.map((m, i) => (
               <HoverLift key={i} className="h-full">
                 <Card className="p-6 h-full flex flex-col">
@@ -1727,8 +1771,14 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
   // CMS types never break the page.
   if (!section.title && !section.body) return null;
   return (
-    <Section title={section.title} subtitle={section.subtitle}>
-      {section.body && <div className="text-muted-foreground whitespace-pre-line max-w-3xl">{section.body}</div>}
+    <Section title={section.title} subtitle={section.subtitle} centered>
+      {section.body && (
+        <div className="max-w-6xl mx-auto">
+          <Card className="p-6 md:p-8">
+            <div className="text-muted-foreground leading-relaxed whitespace-pre-line">{section.body}</div>
+          </Card>
+        </div>
+      )}
     </Section>
   );
 }

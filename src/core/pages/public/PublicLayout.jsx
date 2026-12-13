@@ -82,9 +82,15 @@ export default function PublicLayout() {
   const navLight = isLightColor(navbarColor);
   const footLight = isLightColor(footerColor);
 
+  // Top bar: the background is an inline colour that does NOT change with the
+  // light/dark theme, so its text colour must depend on that colour alone —
+  // dark text on a light bar, white text on a dark bar, in BOTH themes. The
+  // colours are also set inline (and with `!`) so no theme rule can override them.
+  const barInk = topLight ? "#1e293b" : "#ffffff";     // slate-800 / white
+  const barAccent = topLight ? "#047857" : "#ffffff";  // emerald-700 / white
   const bar = topLight
-    ? { wrap: "text-slate-700 border-b border-slate-200", icon: "text-emerald-700", link: "text-emerald-700 hover:text-emerald-900" }
-    : { wrap: "text-white/90 border-b border-white/15", icon: "text-white", link: "text-white/90 hover:text-white" };
+    ? { wrap: "!text-slate-800 border-b border-slate-200", text: "!text-slate-800", icon: "!text-emerald-700", link: "!text-emerald-700 hover:!text-emerald-900" }
+    : { wrap: "!text-white border-b border-white/15", text: "!text-white", icon: "!text-white", link: "!text-white/90 hover:!text-white" };
   const nv = navLight
     ? {
         text: "text-slate-900", border: "border-black/10", shadow: "shadow-slate-900/10",
@@ -193,13 +199,13 @@ export default function PublicLayout() {
   return (
     <div className="min-h-screen w-full overflow-x-clip flex flex-col bg-background text-foreground">
       {/* Contact strip (white by default, colour from the CMS) */}
-      <div className={cn("hidden md:block text-xs", bar.wrap)} style={{ backgroundColor: topBarColor }}>
+      <div className={cn("hidden md:block text-xs", bar.wrap)} style={{ backgroundColor: topBarColor, color: barInk }}>
         <div className="mx-auto max-w-7xl px-4 h-9 flex items-center justify-between">
-          {org.phone && <span className="flex items-center gap-1.5"><Phone className={cn("h-3.5 w-3.5", bar.icon)} /> {fmtPhone(org.phone)}</span>}
+          {org.phone && <span className={cn("flex items-center gap-1.5 font-medium", bar.text)} style={{ color: barInk }}><Phone className={cn("h-3.5 w-3.5", bar.icon)} style={{ color: barAccent }} /> {fmtPhone(org.phone)}</span>}
           <div className="flex items-center gap-4">
-            {org.email && <span className="flex items-center gap-1.5"><Mail className={cn("h-3.5 w-3.5", bar.icon)} /> {org.email}</span>}
+            {org.email && <span className={cn("flex items-center gap-1.5 font-medium", bar.text)} style={{ color: barInk }}><Mail className={cn("h-3.5 w-3.5", bar.icon)} style={{ color: barAccent }} /> {org.email}</span>}
             {socials.map(([url, Icon], i) => (
-              <a key={i} href={url} target="_blank" rel="noreferrer" className={cn("opacity-90 hover:opacity-100", bar.link)}>
+              <a key={i} href={url} target="_blank" rel="noreferrer" className={cn("opacity-90 hover:opacity-100", bar.link)} style={{ color: barAccent }}>
                 <Icon className="h-3.5 w-3.5" />
               </a>
             ))}
@@ -208,7 +214,7 @@ export default function PublicLayout() {
       </div>
 
       {/* Sticky top navbar (colour from the CMS) */}
-      <header className={cn("sticky top-0 z-50 border-b shadow-md", nv.text, nv.border, nv.shadow)} style={{ backgroundColor: navbarColor }}>
+      <header className={cn("sticky top-0 z-50 border-b shadow-md", nv.text, nv.border, nv.shadow)} style={{ backgroundColor: navbarColor, color: navLight ? "#0f172a" : "#ffffff" }}>
         <div className="mx-auto max-w-7xl px-4 h-16 flex items-center gap-3">
           <Link to="/site" className="flex items-center gap-2 min-w-0">
             {org.logoUrl ? (
@@ -305,7 +311,7 @@ export default function PublicLayout() {
       </main>
 
       {/* Footer (colour from the CMS + optional CMS background photo) */}
-      <footer className={cn("relative isolate overflow-hidden mt-16", ft.text)} style={{ backgroundColor: footerColor }}>
+      <footer className={cn("relative isolate overflow-hidden mt-16", ft.text)} style={{ backgroundColor: footerColor, color: footLight ? "#334155" : "#ffffff" }}>
         {/* Optional CMS footer photo (org.footer.backgroundImage), gently visible
             under a semi-transparent gradient of the footer colour so all text stays readable. */}
         {footerBg && (

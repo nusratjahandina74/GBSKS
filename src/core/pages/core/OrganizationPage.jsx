@@ -135,7 +135,9 @@ const empty = {
   footer: { aboutText: "", copyright: "", backgroundImage: "", showSocial: true, quickLinks: [] },
   paymentSettings: {
     aamarpayEnabled: true, manualPaymentEnabled: true,
-    bkashNumber: "", nagadNumber: "", bankDetails: "",
+    bkashNumber: "", nagadNumber: "",
+    bankName: "", accountName: "", accountNumber: "", branchName: "", routingNumber: "", swiftCode: "",
+    bankDetails: "",
   },
 };
 
@@ -233,7 +235,7 @@ export default function OrganizationPage() {
             </div>
           </SectionCard>
 
-          <SectionCard title="Payment settings" description="Control which donation methods the public Donate page offers">
+          <SectionCard title="Payment settings" description="Control which donation methods the public Donate page offers and the accounts donors send money to. Changes appear instantly on the Donate page (with a Copy button).">
             <div className="grid sm:grid-cols-2 gap-4">
               <label className="flex items-center gap-2 h-9">
                 <input type="checkbox" className="h-4 w-4" checked={!!form.paymentSettings.aamarpayEnabled} onChange={(e) => setPayment("aamarpayEnabled", e.target.checked)} />
@@ -243,11 +245,35 @@ export default function OrganizationPage() {
                 <input type="checkbox" className="h-4 w-4" checked={!!form.paymentSettings.manualPaymentEnabled} onChange={(e) => setPayment("manualPaymentEnabled", e.target.checked)} />
                 <span className="text-sm">Enable manual (bKash / Nagad / Bank)</span>
               </label>
-              <FormField label="bKash number"><Input value={form.paymentSettings.bkashNumber} onChange={(e) => setPayment("bkashNumber", e.target.value)} /></FormField>
-              <FormField label="Nagad number"><Input value={form.paymentSettings.nagadNumber} onChange={(e) => setPayment("nagadNumber", e.target.value)} /></FormField>
-              <FormField label="Bank details" className="sm:col-span-2">
-                <Textarea rows={3} value={form.paymentSettings.bankDetails} onChange={(e) => setPayment("bankDetails", e.target.value)} placeholder="Bank name, account name, account no., branch, routing no." />
-              </FormField>
+            </div>
+
+            <div className="mt-5">
+              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Mobile banking</div>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <FormField label="bKash Number" hint="Shown to donors who choose bKash. Example: 01819151895">
+                  <Input value={form.paymentSettings.bkashNumber} onChange={(e) => setPayment("bkashNumber", e.target.value)} placeholder="01819151895" />
+                </FormField>
+                <FormField label="Nagad Number" hint="Shown to donors who choose Nagad.">
+                  <Input value={form.paymentSettings.nagadNumber} onChange={(e) => setPayment("nagadNumber", e.target.value)} placeholder="01XXXXXXXXX" />
+                </FormField>
+              </div>
+            </div>
+
+            <div className="mt-5">
+              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Bank Account Details (local &amp; international donors)</div>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <FormField label="Bank Name"><Input value={form.paymentSettings.bankName} onChange={(e) => setPayment("bankName", e.target.value)} placeholder="e.g. Islami Bank Bangladesh PLC" /></FormField>
+                <FormField label="Account Name"><Input value={form.paymentSettings.accountName} onChange={(e) => setPayment("accountName", e.target.value)} placeholder="Account holder name" /></FormField>
+                <FormField label="Account Number"><Input value={form.paymentSettings.accountNumber} onChange={(e) => setPayment("accountNumber", e.target.value)} /></FormField>
+                <FormField label="Branch"><Input value={form.paymentSettings.branchName} onChange={(e) => setPayment("branchName", e.target.value)} /></FormField>
+                <FormField label="Routing Number"><Input value={form.paymentSettings.routingNumber} onChange={(e) => setPayment("routingNumber", e.target.value)} /></FormField>
+                <FormField label="SWIFT / BIC Code" hint="Needed by international donors (e.g. from Austria, UK, USA).">
+                  <Input value={form.paymentSettings.swiftCode} onChange={(e) => setPayment("swiftCode", e.target.value.toUpperCase())} placeholder="e.g. IBBLBDDH" />
+                </FormField>
+                <FormField label="Additional bank notes (optional)" hint="Free text shown under the account details — IBAN, intermediary bank, reference instructions, etc." className="sm:col-span-2">
+                  <Textarea rows={3} value={form.paymentSettings.bankDetails} onChange={(e) => setPayment("bankDetails", e.target.value)} placeholder="IBAN / correspondent bank / 'Please write your name in the reference'" />
+                </FormField>
+              </div>
             </div>
           </SectionCard>
 

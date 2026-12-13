@@ -13,6 +13,7 @@ import { api } from "../../api/crud.js";
 import { useOrgConfig } from "../../context/OrgConfigContext.jsx";
 import { getCoreUser } from "../../api/coreClient.js";
 import { appUrl } from "../../api/crossApp.js";
+import { wakeBackend, withRetry } from "../../api/warmup.js";
 
 // ---------------------------------------------------------------------------
 // Super Admin home — deliberately COMPACT so it fits on one screen with no
@@ -43,12 +44,33 @@ export default function OverviewPage() {
   const [pendingPage, setPendingPage] = useState(1);
   const [appsPage, setAppsPage] = useState(1);
 
+  const [waking, setWaking] = useState(false);
+  const [warmingNote, setWarmingNote] = useState(false);
+
+  // The dashboard fans out to the school / training / medical backends. On a
+  // cold start the request can fail OR return 200 with zeros (`warming: true`
+  // from the API) because a sibling server is still asleep. Both cases are
+  // retried automatically (3 retries, exponential backoff) so nobody has to
+  // reload the page to see real numbers.
+  const fetchDashboard = () =>
+    withRetry(() => api.analytics.dashboard(), {
+      retries: 3,
+      baseDelay: 3000,
+      shouldRetry: (res) => Boolean(res?.warming),
+    });
+
   const load = () => {
+    let alive = true;
     setLoading(true);
-    api.analytics.dashboard()
-      .then((res) => setData(res))
-      .catch(() => setData(null))
-      .finally(() => setLoading(false));
+    setWaking(false);
+    setWarmingNote(false);
+    wakeBackend();
+    const t = setTimeout(() => { if (alive) setWaking(true); }, 3500);
+    fetchDashboard()
+      .then((res) => { if (alive) { setData(res); setWarmingNote(Boolean(res?.warming)); } })
+      .catch(() => { if (alive) setData(null); })
+      .finally(() => { clearTimeout(t); if (alive) setLoading(false); });
+    return () => { alive = false; clearTimeout(t); };
   };
 
   useEffect(load, []);
@@ -66,7 +88,7 @@ export default function OverviewPage() {
     }
   };
 
-  if (loading) return <Loading label="Loading dashboard…" />;
+  if (loading) return <DashboardSkeleton waking={waking} />;
   if (!data) {
     return (
       <div>
@@ -97,6 +119,14 @@ export default function OverviewPage() {
         subtitle={scope === "all-branches" ? "Organisation-wide overview across all branches" : "Overview for your branch"}
         actions={<Button variant="outline" onClick={load}><RefreshCw className="h-4 w-4" /> Refresh</Button>}
       />
+
+      {warmingNote && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+          <RefreshCw className="h-4 w-4 animate-spin" />
+          Some project servers are still waking up, so a few figures may show 0 for a moment.
+          <Button size="sm" variant="outline" onClick={load}>Refresh now</Button>
+        </div>
+      )}
 
       {/* Top KPI summary cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
@@ -287,5 +317,63 @@ function ProjectBlock({ title, icon: Icon, accent = "text-primary", to, rows = [
         </div>
       )}
     </Card>
+  );
+}
+
+// Animated placeholder shown while the first response arrives. After a few
+// seconds it explains that the free server is waking up (cold start).
+function DashboardSkeleton({ waking }) {
+  const pulse = "animate-pulse rounded bg-muted";
+  return (
+    <div aria-busy="true" aria-label="Loading dashboard">
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <div className="space-y-2">
+          <div className={`h-7 w-64 ${pulse}`} />
+          <div className={`h-4 w-48 ${pulse}`} />
+        </div>
+      </div>
+
+      <div
+        role="status"
+        aria-live="polite"
+        className="mb-6 flex items-center gap-3 rounded-lg border bg-muted/40 px-4 py-3 text-sm"
+      >
+        <span className="relative inline-flex h-5 w-5 items-center justify-center">
+          <span className="absolute inset-0 rounded-full bg-emerald-500/40 animate-ping" />
+          <span className="relative h-2.5 w-2.5 rounded-full bg-emerald-500" />
+        </span>
+        <span className="text-muted-foreground">
+          {waking
+            ? "Waking up the server… the first load can take up to 30 seconds. Your dashboard will appear automatically — no need to reload."
+            : "Loading dashboard…"}
+        </span>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
+        {[0, 1, 2, 3].map((i) => (
+          <Card key={i} className="p-5 space-y-3">
+            <div className={`h-4 w-28 ${pulse}`} />
+            <div className={`h-8 w-24 ${pulse}`} />
+            <div className={`h-3 w-32 ${pulse}`} />
+          </Card>
+        ))}
+      </div>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4 mb-6">
+        {[0, 1, 2, 3].map((i) => (
+          <Card key={i} className="p-4 space-y-3">
+            <div className={`h-4 w-32 ${pulse}`} />
+            {[0, 1, 2, 3].map((j) => <div key={j} className={`h-4 w-full ${pulse}`} />)}
+          </Card>
+        ))}
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        {[0, 1].map((i) => (
+          <Card key={i} className="p-5 space-y-3">
+            <div className={`h-5 w-48 ${pulse}`} />
+            {[0, 1, 2].map((j) => <div key={j} className={`h-10 w-full ${pulse}`} />)}
+          </Card>
+        ))}
+      </div>
+    </div>
   );
 }
