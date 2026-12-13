@@ -192,7 +192,7 @@ export function HoverLift({ children, className }) {
 // --- About image slider (up to 10 images) ----------------------------------
 // Auto-playing cross-fade slider with dot/thumbnail controls and a click-to-
 // zoom lightbox. Shared by the home page's About section and /site/about.
-export function AboutSlider({ images = [] }) {
+export function AboutSlider({ images = [], wide = false }) {
   const slides = (images || []).filter((i) => i && i.image);
   const [index, setIndex] = useState(0);
   const [lightbox, setLightbox] = useState(null);
@@ -212,7 +212,9 @@ export function AboutSlider({ images = [] }) {
 
   return (
     <div>
-      <div className="relative isolate aspect-video overflow-hidden rounded-xl border bg-muted">
+      <div className={wide
+        ? "relative isolate h-[340px] sm:h-[440px] lg:h-[520px] w-full overflow-hidden rounded-xl border bg-muted shadow-sm"
+        : "relative isolate aspect-video overflow-hidden rounded-xl border bg-muted"}>
         <AnimatePresence initial={false}>
           <motion.img
             key={index}
@@ -227,19 +229,30 @@ export function AboutSlider({ images = [] }) {
           />
         </AnimatePresence>
         {active.caption && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-3">
-            <span className="text-sm font-medium text-white">{active.caption}</span>
+          <div className={`pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent ${wide ? "p-4 sm:p-6" : "p-3"}`}>
+            <span className={`font-medium text-white ${wide ? "text-base sm:text-lg" : "text-sm"}`}>{active.caption}</span>
           </div>
         )}
         {count > 1 && (
           <>
-            <button type="button" onClick={() => go(-1)} aria-label="Previous image" className="absolute left-3 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60"><ChevronLeft className="h-5 w-5" /></button>
-            <button type="button" onClick={() => go(1)} aria-label="Next image" className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60"><ChevronRight className="h-5 w-5" /></button>
+            <button type="button" onClick={() => go(-1)} aria-label="Previous image" className={`absolute left-3 top-1/2 -translate-y-1/2 inline-flex items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60 ${wide ? "h-11 w-11" : "h-9 w-9"}`}><ChevronLeft className="h-5 w-5" /></button>
+            <button type="button" onClick={() => go(1)} aria-label="Next image" className={`absolute right-3 top-1/2 -translate-y-1/2 inline-flex items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60 ${wide ? "h-11 w-11" : "h-9 w-9"}`}><ChevronRight className="h-5 w-5" /></button>
           </>
         )}
       </div>
 
-      {count > 1 && (
+      {count > 1 && wide && (
+        // Centered thumbnail strip under the widescreen slider.
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+          {slides.map((sl, i) => (
+            <button key={i} type="button" onClick={() => setIndex(i)} aria-label={`Image ${i + 1}`} className={`h-14 w-20 sm:h-16 sm:w-24 overflow-hidden rounded-md border-2 transition ${i === index ? "border-emerald-600" : "border-transparent opacity-70 hover:opacity-100"}`}>
+              <img src={sl.image} alt="" className="h-full w-full object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
+
+      {count > 1 && !wide && (
         <div className="mt-3">
           <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
             {slides.map((s, i) => (
@@ -278,59 +291,78 @@ export function AboutBlock({ about: aboutProp = {} }) {
   const hasVision = Boolean(about.visionText || about.visionTitle);
   const hasLeadership = Boolean(about.leadershipMessage || about.leadershipName);
   const hasImages = images.length > 0;
-  const story = (
-    <div className="space-y-4">
-      {about.story && <div className="text-muted-foreground leading-relaxed whitespace-pre-line">{about.story}</div>}
-      {(hasMission || hasVision) && (
-        <div className="grid sm:grid-cols-2 gap-4 pt-2">
-          {hasMission && (
-            <Card className="p-5">
-              <div className="h-10 w-10 rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mb-3"><Target className="h-5 w-5" /></div>
-              <h3 className="font-semibold">{about.missionTitle || "Our Mission"}</h3>
-              {about.missionText && <p className="text-sm text-muted-foreground mt-1">{about.missionText}</p>}
-            </Card>
-          )}
-          {hasVision && (
-            <Card className="p-5">
-              <div className="h-10 w-10 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-3"><Eye className="h-5 w-5" /></div>
-              <h3 className="font-semibold">{about.visionTitle || "Our Vision"}</h3>
-              {about.visionText && <p className="text-sm text-muted-foreground mt-1">{about.visionText}</p>}
-            </Card>
-          )}
-        </div>
-      )}
+
+  // Layout (top → bottom, every block full container width, no empty gaps):
+  //   1. Chairman's message   2. Widescreen image slider
+  //   3. Organization story   4. Mission & Vision side by side (equal height)
+  return (
+    <div className="w-full space-y-8">
+      {/* 1. Chairman's leadership message — portrait left, quote + name right. */}
       {hasLeadership && (
-        <Card className="p-5">
-          <Quote className="h-6 w-6 text-emerald-600/60 mb-2" />
-          {about.leadershipMessage && <p className="text-sm text-muted-foreground italic whitespace-pre-line">{about.leadershipMessage}</p>}
-          <div className="mt-4 flex items-center gap-3">
-            {about.leadershipPhoto
-              ? <img src={about.leadershipPhoto} alt={about.leadershipName || ""} className="h-12 w-12 rounded-full object-cover border" />
-              : <div className="h-12 w-12 rounded-full bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center"><Users className="h-5 w-5" /></div>}
-            <div className="leading-tight">
-              {about.leadershipName && <div className="font-semibold">{about.leadershipName}</div>}
-              {about.leadershipTitle && <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">{about.leadershipTitle}</div>}
+        <Card className="w-full p-6 md:p-8 border-l-4 border-emerald-500">
+          <div className="flex flex-col items-center gap-6 text-center md:flex-row md:items-center md:text-left md:gap-10">
+            <div className="shrink-0">
+              {about.leadershipPhoto ? (
+                <img
+                  src={about.leadershipPhoto}
+                  alt={about.leadershipName || ""}
+                  className="h-40 w-40 md:h-52 md:w-52 rounded-full object-cover border-4 border-emerald-600/20 shadow-md"
+                />
+              ) : (
+                <div className="flex h-40 w-40 md:h-52 md:w-52 items-center justify-center rounded-full bg-emerald-600/10 text-emerald-700 dark:text-emerald-400">
+                  <Users className="h-16 w-16" />
+                </div>
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <Quote className="mx-auto md:mx-0 mb-3 h-8 w-8 text-emerald-600/60" />
+              {about.leadershipMessage && (
+                <p className="text-base md:text-lg italic leading-relaxed text-muted-foreground whitespace-pre-line">{about.leadershipMessage}</p>
+              )}
+              {(about.leadershipName || about.leadershipTitle) && (
+                <div className="mt-5 leading-tight">
+                  {about.leadershipName && <div className="text-lg font-bold">{about.leadershipName}</div>}
+                  {about.leadershipTitle && <div className="mt-1 text-sm font-medium text-emerald-700 dark:text-emerald-400">{about.leadershipTitle}</div>}
+                </div>
+              )}
             </div>
           </div>
         </Card>
       )}
-    </div>
-  );
 
-  // With slider images: text sits cleanly beside the interactive slider.
-  // Without any images yet: centre the About text across the full container
-  // (and never render an empty gallery box).
-  if (!hasImages) {
-    return (
-      <div className="w-full max-w-none">
-        <Card className="w-full max-w-none p-6 md:p-8">{story}</Card>
-      </div>
-    );
-  }
-  return (
-    <div className="grid lg:grid-cols-2 gap-10 items-start">
-      {story}
-      <AboutSlider images={images} />
+      {/* 2. Large horizontal widescreen slider (never rendered empty). */}
+      {hasImages && (
+        <div className="w-full">
+          <AboutSlider images={images} wide />
+        </div>
+      )}
+
+      {/* 3. Organization story — full width. */}
+      {about.story && (
+        <Card className="w-full p-6 md:p-8">
+          <div className="text-muted-foreground leading-relaxed whitespace-pre-line">{about.story}</div>
+        </Card>
+      )}
+
+      {/* 4. Mission & Vision — two equal-height columns. */}
+      {(hasMission || hasVision) && (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          {hasMission && (
+            <Card className="h-full p-6">
+              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"><Target className="h-5 w-5" /></div>
+              <h3 className="text-lg font-semibold">{about.missionTitle || "Our Mission"}</h3>
+              {about.missionText && <p className="mt-2 text-sm leading-relaxed text-muted-foreground whitespace-pre-line">{about.missionText}</p>}
+            </Card>
+          )}
+          {hasVision && (
+            <Card className="h-full p-6">
+              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400"><Eye className="h-5 w-5" /></div>
+              <h3 className="text-lg font-semibold">{about.visionTitle || "Our Vision"}</h3>
+              {about.visionText && <p className="mt-2 text-sm leading-relaxed text-muted-foreground whitespace-pre-line">{about.visionText}</p>}
+            </Card>
+          )}
+        </div>
+      )}
     </div>
   );
 }
