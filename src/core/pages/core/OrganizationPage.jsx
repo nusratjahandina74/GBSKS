@@ -141,11 +141,45 @@ const empty = {
   },
 };
 
+// Compact pager: Previous / page numbers / Next.
+function Pager({ page, pages, onPage }) {
+  if (pages <= 1) return null;
+  const start = Math.max(1, Math.min(page - 2, pages - 4));
+  const nums = Array.from({ length: Math.min(5, pages) }, (_, i) => start + i);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
+      <span className="text-sm text-muted-foreground">Page {page} of {pages}</span>
+      <div className="flex flex-wrap gap-1">
+        <Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</Button>
+        {nums.map((n) => (
+          <Button key={n} type="button" size="sm" variant={n === page ? "default" : "outline"} onClick={() => onPage(n)}>{n}</Button>
+        ))}
+        <Button type="button" variant="outline" size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</Button>
+      </div>
+    </div>
+  );
+}
+
+function SubTabs({ items, value, onChange }) {
+  return (
+    <div className="flex flex-wrap gap-1">
+      {items.map(([key, label]) => (
+        <Button key={key} type="button" size="sm" variant={value === key ? "default" : "outline"} onClick={() => onChange(key)}>{label}</Button>
+      ))}
+    </div>
+  );
+}
+
+const LINKS_PER_PAGE = 4;
+const ORG_TABS = [["identity", "Identity & Logos"], ["theme", "Theme Colors"], ["contact", "Contact & Payment"], ["footer", "Footer & Social"]];
+
 export default function OrganizationPage() {
   const toast = useToast();
   const [form, setForm] = useState(empty);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [tab, setTab] = useState("identity");
+  const [linkPage, setLinkPage] = useState(1);
 
   useEffect(() => {
     api.organization.get()
@@ -167,7 +201,7 @@ export default function OrganizationPage() {
   }, []);
 
   const save = async () => {
-    if (!form.name) { toast.error("Organization name is required."); return; }
+    if (!form.name) { toast.error("Organization name is required."); setTab("identity"); return; }
     setSaving(true);
     try {
       await api.organization.update({
@@ -194,16 +228,22 @@ export default function OrganizationPage() {
   const addQuickLink = () => setForm((f) => ({ ...f, footer: { ...f.footer, quickLinks: [...f.footer.quickLinks, { label: "", link: "" }] } }));
   const removeQuickLink = (i) => setForm((f) => ({ ...f, footer: { ...f.footer, quickLinks: f.footer.quickLinks.filter((_, j) => j !== i) } }));
 
+  const linkPages = Math.max(1, Math.ceil(form.footer.quickLinks.length / LINKS_PER_PAGE));
+  const safeLinkPage = Math.min(linkPage, linkPages);
+  const linkStart = (safeLinkPage - 1) * LINKS_PER_PAGE;
+
   return (
     <div>
-      <PageHeader
-        title="Organization Profile"
-        subtitle="Public identity and localization defaults"
-        actions={<Button onClick={save} disabled={saving}><Save className="h-4 w-4" /> {saving ? "Saving…" : "Save changes"}</Button>}
-      />
+      <PageHeader title="Organization Profile" subtitle="Public identity and localization defaults" />
 
-      <div className="grid lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
+      <div className="sticky top-0 z-20 mb-4 flex flex-wrap items-center justify-between gap-2 border-b bg-background py-2">
+        <SubTabs items={ORG_TABS} value={tab} onChange={setTab} />
+        <Button className="ml-auto" onClick={save} disabled={saving}><Save className="h-4 w-4" /> {saving ? "Saving…" : "Save changes"}</Button>
+      </div>
+
+      {tab === "identity" && (
+        <div className="grid items-start gap-4 lg:grid-cols-3">
+          <div className="lg:col-span-2">
           <SectionCard title="Identity" description="Shown across the website header, footer and documents">
             <div className="grid sm:grid-cols-2 gap-4">
               <FormField label="Organization name" required className="sm:col-span-2">
@@ -213,17 +253,51 @@ export default function OrganizationPage() {
               <FormField label="Registration no."><Input value={form.registrationNo} onChange={(e) => set("registrationNo", e.target.value)} /></FormField>
               <FormField label="Tagline" className="sm:col-span-2"><Input value={form.tagline} onChange={(e) => set("tagline", e.target.value)} /></FormField>
               <FormField label="About" className="sm:col-span-2">
-                <Textarea rows={4} value={form.about} onChange={(e) => set("about", e.target.value)} />
+                <Textarea rows={3} value={form.about} onChange={(e) => set("about", e.target.value)} />
               </FormField>
               <FormField label="Logo"><ImageUploader value={form.logoUrl} onChange={(url) => set("logoUrl", url)} folder="logo" label="logo" /></FormField>
               <FormField label="Favicon"><ImageUploader value={form.faviconUrl} onChange={(url) => set("faviconUrl", url)} folder="logo" label="favicon" /></FormField>
             </div>
           </SectionCard>
+          </div>
+          <div className="space-y-4">
+          <SectionCard title="Localization" description="Drives ৳/BDT and +880 across every portal">
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Currency code"><Input value={form.defaultCurrency} onChange={(e) => set("defaultCurrency", e.target.value)} /></FormField>
+              <FormField label="Currency symbol"><Input value={form.currencySymbol} onChange={(e) => set("currencySymbol", e.target.value)} /></FormField>
+              <FormField label="Phone prefix"><Input value={form.defaultPhonePrefix} onChange={(e) => set("defaultPhonePrefix", e.target.value)} /></FormField>
+              <FormField label="Locale"><Input value={form.defaultLocale} onChange={(e) => set("defaultLocale", e.target.value)} /></FormField>
+              <FormField label="Timezone"><Input value={form.timezone} onChange={(e) => set("timezone", e.target.value)} /></FormField>
+            </div>
+          </SectionCard>
+          <SectionCard title="Preview">
+            <div className="flex items-center gap-3">
+              <div className="h-12 w-12 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold">
+                {(form.shortName || "GB").slice(0, 2)}
+              </div>
+              <div className="min-w-0">
+                <div className="font-semibold truncate">{form.shortName || "GBSKS"}</div>
+                <div className="text-xs text-muted-foreground truncate">{form.name || "Organization name"}</div>
+              </div>
+            </div>
+            <div className="mt-4 text-sm space-y-1 text-muted-foreground">
+              <p className="flex items-center gap-2"><Building className="h-4 w-4" /> {form.address || "Address"}</p>
+              <p>Money example: {form.currencySymbol} 1,500</p>
+              <p>Phone example: {form.defaultPhonePrefix}1712345678</p>
+            </div>
+          </SectionCard>
+          </div>
+        </div>
+      )}
 
+      {tab === "theme" && (
           <SectionCard title="Website Theme Colors" description="Exact colours of the public top bar, navbar and footer — text colour adjusts automatically. Applies instantly on the public site after saving.">
             <ThemeColorFields value={form} onChange={(patch) => setForm((f) => ({ ...f, ...patch }))} />
           </SectionCard>
+      )}
 
+      {tab === "contact" && (
+        <div className="grid items-start gap-4 xl:grid-cols-2">
           <SectionCard title="Contact">
             <div className="grid sm:grid-cols-2 gap-4">
               <FormField label="Address" className="sm:col-span-2"><Input value={form.address} onChange={(e) => set("address", e.target.value)} /></FormField>
@@ -234,7 +308,6 @@ export default function OrganizationPage() {
               <FormField label="Website" className="sm:col-span-2"><Input value={form.website} onChange={(e) => set("website", e.target.value)} /></FormField>
             </div>
           </SectionCard>
-
           <SectionCard title="Payment settings" description="Control which donation methods the public Donate page offers and the accounts donors send money to. Changes appear instantly on the Donate page (with a Copy button).">
             <div className="grid sm:grid-cols-2 gap-4">
               <label className="flex items-center gap-2 h-9">
@@ -276,7 +349,11 @@ export default function OrganizationPage() {
               </div>
             </div>
           </SectionCard>
+        </div>
+      )}
 
+      {tab === "footer" && (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
           <SectionCard title="Footer" description="Every word and link of the public website footer">
             <div className="grid sm:grid-cols-2 gap-4">
               <FormField label="Footer about text" className="sm:col-span-2">
@@ -300,22 +377,27 @@ export default function OrganizationPage() {
                 <span className="text-sm">Show social icons in the footer</span>
               </label>
             </div>
-            <div className="mt-4">
-              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Quick links</div>
+          </SectionCard>
+          <div className="space-y-4">
+          <SectionCard title="Quick links">
+            <div>
               <div className="space-y-2">
                 {form.footer.quickLinks.length === 0 && <p className="text-xs text-muted-foreground">No quick links yet — add one below.</p>}
-                {form.footer.quickLinks.map((l, i) => (
+                {form.footer.quickLinks.slice(linkStart, linkStart + LINKS_PER_PAGE).map((l, n) => {
+            const i = linkStart + n;
+            return (
                   <div key={i} className="flex items-center gap-2">
                     <Input value={l.label} onChange={(e) => setQuickLink(i, "label", e.target.value)} placeholder="Label" />
                     <Input value={l.link} onChange={(e) => setQuickLink(i, "link", e.target.value)} placeholder="/site/courses" />
                     <Button type="button" variant="ghost" size="icon" onClick={() => removeQuickLink(i)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                   </div>
-                ))}
-                <Button type="button" variant="outline" size="sm" onClick={addQuickLink}><Plus className="h-4 w-4" /> Add quick link</Button>
+                );
+                })}
+                <Button type="button" variant="outline" size="sm" onClick={() => { addQuickLink(); setLinkPage(Math.floor(form.footer.quickLinks.length / LINKS_PER_PAGE) + 1); }}><Plus className="h-4 w-4" /> Add quick link</Button>
+          <Pager page={safeLinkPage} pages={linkPages} onPage={setLinkPage} />
               </div>
             </div>
           </SectionCard>
-
           <SectionCard title="Social links">
             <div className="grid sm:grid-cols-2 gap-4">
               <FormField label="Facebook"><Input value={form.socialLinks.facebook} onChange={(e) => setSocial("facebook", e.target.value)} /></FormField>
@@ -324,36 +406,9 @@ export default function OrganizationPage() {
               <FormField label="LinkedIn"><Input value={form.socialLinks.linkedin} onChange={(e) => setSocial("linkedin", e.target.value)} /></FormField>
             </div>
           </SectionCard>
+          </div>
         </div>
-
-        <div className="space-y-6">
-          <SectionCard title="Localization" description="Drives ৳/BDT and +880 across every portal">
-            <div className="space-y-4">
-              <FormField label="Currency code"><Input value={form.defaultCurrency} onChange={(e) => set("defaultCurrency", e.target.value)} /></FormField>
-              <FormField label="Currency symbol"><Input value={form.currencySymbol} onChange={(e) => set("currencySymbol", e.target.value)} /></FormField>
-              <FormField label="Phone prefix"><Input value={form.defaultPhonePrefix} onChange={(e) => set("defaultPhonePrefix", e.target.value)} /></FormField>
-              <FormField label="Locale"><Input value={form.defaultLocale} onChange={(e) => set("defaultLocale", e.target.value)} /></FormField>
-              <FormField label="Timezone"><Input value={form.timezone} onChange={(e) => set("timezone", e.target.value)} /></FormField>
-            </div>
-          </SectionCard>
-          <SectionCard title="Preview">
-            <div className="flex items-center gap-3">
-              <div className="h-12 w-12 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold">
-                {(form.shortName || "GB").slice(0, 2)}
-              </div>
-              <div className="min-w-0">
-                <div className="font-semibold truncate">{form.shortName || "GBSKS"}</div>
-                <div className="text-xs text-muted-foreground truncate">{form.name || "Organization name"}</div>
-              </div>
-            </div>
-            <div className="mt-4 text-sm space-y-1 text-muted-foreground">
-              <p className="flex items-center gap-2"><Building className="h-4 w-4" /> {form.address || "Address"}</p>
-              <p>Money example: {form.currencySymbol} 1,500</p>
-              <p>Phone example: {form.defaultPhonePrefix}1712345678</p>
-            </div>
-          </SectionCard>
-        </div>
-      </div>
+      )}
     </div>
   );
 }
