@@ -108,6 +108,7 @@ import CoreLoginPage from "./core/pages/auth/CoreLoginPage.jsx";
 import TrainingLoginPage from "./core/pages/auth/TrainingLoginPage.jsx";
 import MedicalLoginPage from "./core/pages/auth/MedicalLoginPage.jsx";
 import DonorDashboardPage from "./core/pages/donor/DonorDashboardPage.jsx";
+import MyProfilePage from "./core/pages/profile/MyProfilePage.jsx";
 import {
   DonationsPage as CoreDonationsPage,
   ApplicationsPage as CoreApplicationsPage,
@@ -949,6 +950,7 @@ export default function App() {
             }
           >
             <Route index element={<CoreOverviewPage />} />
+            <Route path="profile" element={<MyProfilePage />} />
             <Route path="branches" element={<CoreBranchesPage />} />
             <Route path="schools" element={<CoreSchoolsPage />} />
             <Route path="branches/explorer" element={<CoreSchoolsPage />} />
@@ -976,6 +978,7 @@ export default function App() {
             }
           >
             <Route index element={<TrainingDashboard />} />
+            <Route path="profile" element={<MyProfilePage />} />
             <Route path="overview" element={<TrainingOverviewPage />} />
             <Route path="courses" element={<TrainingCoursesPage />} />
             <Route path="batches" element={<TrainingBatchesPage />} />
@@ -1002,6 +1005,7 @@ export default function App() {
             }
           >
             <Route index element={<MedicalDashboard />} />
+            <Route path="profile" element={<MyProfilePage />} />
             <Route path="overview" element={<MedicalOverviewPage />} />
             <Route path="patients" element={<MedicalPatientsPage />} />
             <Route path="doctors" element={<MedicalDoctorsPage />} />

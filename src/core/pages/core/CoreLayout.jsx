@@ -2,6 +2,7 @@ import { Outlet } from "react-router-dom";
 import {
   LayoutDashboard, Globe2, HeartHandshake, ClipboardList, Mail, Settings,
   School, GraduationCap, Stethoscope, ExternalLink, Building2,
+  User,
 } from "lucide-react";
 import PortalLayout from "../../layouts/PortalLayout.jsx";
 import { moduleUrl } from "../../api/crossApp.js";
@@ -59,11 +60,15 @@ export const CORE_NAV_GROUPS = [
       { to: moduleUrl.medical("/"), label: "Medical (PHCP)", icon: Stethoscope, external: true },
     ],
   },
+  {
+    label: "Account",
+    items: [{ to: "/core/profile", label: "My Profile", icon: User }],
+  },
 ];
 
 export default function CoreLayout() {
   return (
-    <PortalLayout title="Super Admin" subtitle="GBSKS Enterprise Console" accent="emerald" navGroups={CORE_NAV_GROUPS}>
+    <PortalLayout profilePath="/core/profile" title="Super Admin" subtitle="GBSKS Enterprise Console" accent="emerald" navGroups={CORE_NAV_GROUPS}>
       <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2">
         <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Open module</span>
         {MODULES.map((m) => (

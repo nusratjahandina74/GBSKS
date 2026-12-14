@@ -2,6 +2,7 @@ import { Outlet } from "react-router-dom";
 import {
   LayoutDashboard, ShieldCheck, BookOpen, CalendarDays, Users, ClipboardCheck, CalendarCheck,
   FileSpreadsheet, Wallet, Award,
+  User,
 } from "lucide-react";
 import PortalLayout from "../../layouts/PortalLayout.jsx";
 
@@ -21,11 +22,12 @@ export const TRAINING_NAV = [
   { to: "/training/assessments", label: "Assessments", icon: FileSpreadsheet },
   { to: "/training/fees", label: "Fee Collection", icon: Wallet },
   { to: "/training/certificates", label: "Certificates", icon: Award },
+  { to: "/training/profile", label: "My Profile", icon: User },
 ];
 
 export default function TrainingLayout() {
   return (
-    <PortalLayout title="Training" subtitle="Vocational Training Portal" accent="emerald" navItems={TRAINING_NAV}>
+    <PortalLayout profilePath="/training/profile" title="Training" subtitle="Vocational Training Portal" accent="emerald" navItems={TRAINING_NAV}>
       <Outlet />
     </PortalLayout>
   );
