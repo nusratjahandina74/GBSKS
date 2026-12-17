@@ -795,8 +795,8 @@ export default function HomePage() {
       <section id="programmes" className="scroll-mt-20">
         <div className="mx-auto max-w-7xl px-4 py-14">
           <Reveal className="text-center mb-8">
-            <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">{t("home.programmesSub")}</p>
-            <h2 className="text-2xl md:text-3xl font-bold">{t("home.programmes")}</h2>
+            <p className="text-sm font-semibold brand-subheading">{t("home.programmesSub")}</p>
+            <h2 className="text-2xl md:text-3xl font-bold brand-heading">{t("home.programmes")}</h2>
           </Reveal>
           <div className="grid gap-5 md:grid-cols-3">
             {PROGRAMMES.map((p, i) => (
@@ -828,8 +828,8 @@ export default function HomePage() {
         <section id="services" className="scroll-mt-20 border-t">
           <div className="mx-auto max-w-7xl px-4 py-14">
             <Reveal className="text-center mb-8">
-              <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">What we do</p>
-              <h2 className="text-2xl md:text-3xl font-bold">Our Services &amp; Welfare Programmes</h2>
+              <p className="text-sm font-semibold brand-subheading">What we do</p>
+              <h2 className="text-2xl md:text-3xl font-bold brand-heading">Our Services &amp; Welfare Programmes</h2>
             </Reveal>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {activeServices.map((s, i) => {
@@ -872,8 +872,8 @@ export default function HomePage() {
       <section id="about" className="scroll-mt-20 border-b bg-muted/40">
         <div className="mx-auto max-w-7xl px-4 py-14">
           <Reveal className="text-center mx-auto max-w-3xl mb-8">
-            <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400 text-center mx-auto">{aboutBlock.subheading || "Who we are"}</p>
-            <h2 className="text-2xl md:text-3xl font-bold text-center mx-auto">{aboutBlock.heading || "About GBSKS"}</h2>
+            <p className="text-sm font-semibold brand-subheading text-center mx-auto">{aboutBlock.subheading || "Who we are"}</p>
+            <h2 className="text-2xl md:text-3xl font-bold brand-heading text-center mx-auto">{aboutBlock.heading || "About GBSKS"}</h2>
           </Reveal>
           <AboutBlock about={aboutBlock} />
           <div className="mt-8 text-center">
@@ -889,7 +889,7 @@ export default function HomePage() {
             <div>
               <div className="flex items-center gap-2 mb-5">
                 <Megaphone className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                <h2 className="text-2xl font-bold">{t("home.noticeBoard")}</h2>
+                <h2 className="text-2xl font-bold brand-heading">{t("home.noticeBoard")}</h2>
               </div>
               {notices.length === 0 ? (
                 <Card className="p-6 text-sm text-muted-foreground">{t("home.noticesEmpty")}</Card>
@@ -922,8 +922,8 @@ export default function HomePage() {
         <section id="news" className="scroll-mt-20">
           <div className="mx-auto max-w-7xl px-4 py-14">
             <Reveal className="text-center mb-8">
-              <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">Stay updated</p>
-              <h2 className="text-2xl md:text-3xl font-bold">Latest News &amp; Events</h2>
+              <p className="text-sm font-semibold brand-subheading">Stay updated</p>
+              <h2 className="text-2xl md:text-3xl font-bold brand-heading">Latest News &amp; Events</h2>
             </Reveal>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {latestNews.map((n, i) => (
@@ -971,8 +971,8 @@ export default function HomePage() {
         <section id="stories" className="scroll-mt-20 bg-muted/40 border-y">
           <div className="mx-auto max-w-7xl px-4 py-14">
             <Reveal className="text-center mb-8">
-              <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">Voices of impact</p>
-              <h2 className="text-2xl md:text-3xl font-bold">{t("home.successStories")}</h2>
+              <p className="text-sm font-semibold brand-subheading">Voices of impact</p>
+              <h2 className="text-2xl md:text-3xl font-bold brand-heading">{t("home.successStories")}</h2>
             </Reveal>
             <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
               {activeStories.map((s, i) => (
@@ -1010,8 +1010,8 @@ export default function HomePage() {
         <section id="gallery" className="scroll-mt-20 bg-muted/40 border-y">
           <div className="mx-auto max-w-7xl px-4 py-14">
             <Reveal className="text-center mb-8">
-              <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">Moments &amp; memories</p>
-              <h2 className="text-2xl md:text-3xl font-bold">Gallery</h2>
+              <p className="text-sm font-semibold brand-subheading">Moments &amp; memories</p>
+              <h2 className="text-2xl md:text-3xl font-bold brand-heading">Gallery</h2>
             </Reveal>
             <GalleryGrid items={gallery} limit={8} />
             {gallery.length > 8 && (
@@ -1081,8 +1081,8 @@ export function Section({ title, subtitle, muted, action, centered = false, chil
         {centered ? (
           // Same header treatment as the "Donation Causes" section.
           <div className="text-center mx-auto max-w-3xl mb-8">
-            {subtitle && <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400 text-center mx-auto">{subtitle}</p>}
-            <h2 className="text-2xl md:text-3xl font-bold text-center mx-auto">{title}</h2>
+            {subtitle && <p className="text-sm font-semibold brand-subheading text-center mx-auto">{subtitle}</p>}
+            <h2 className="text-2xl md:text-3xl font-bold brand-heading text-center mx-auto">{title}</h2>
             {action && (
               <div className="mt-4">
                 <Button asChild variant="outline"><Link to={action.to}>{action.label} <ArrowRight className="h-4 w-4" /></Link></Button>
@@ -1092,8 +1092,8 @@ export function Section({ title, subtitle, muted, action, centered = false, chil
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
             <div>
-              {subtitle && <p className="text-sm font-medium text-primary">{subtitle}</p>}
-              <h2 className="text-2xl font-bold">{title}</h2>
+              {subtitle && <p className="text-sm font-semibold brand-subheading">{subtitle}</p>}
+              <h2 className="text-2xl font-bold brand-heading">{title}</h2>
             </div>
             {action && <Button asChild variant="outline"><Link to={action.to}>{action.label} <ArrowRight className="h-4 w-4" /></Link></Button>}
           </div>
@@ -1302,7 +1302,7 @@ export function CmsSection({ section, stats = {}, services = [], org = {}, cours
       <section className="bg-primary text-primary-foreground">
         <div className="mx-auto max-w-7xl px-4 py-14">
           <div className="text-center mb-8">
-            <h2 className="text-2xl font-bold">{section.title}</h2>
+            <h2 className="text-2xl font-bold brand-heading">{section.title}</h2>
             {section.subtitle && <p className="opacity-90 mt-1">{section.subtitle}</p>}
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6">

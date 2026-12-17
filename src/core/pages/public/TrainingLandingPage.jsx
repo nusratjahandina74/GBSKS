@@ -84,7 +84,7 @@ export default function TrainingLandingPage() {
               {hero.subheading || data?.project?.description || DEFAULT_HERO.subheading}
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <Button asChild size="lg" className="bg-white text-emerald-900 hover:bg-white/90">
+              <Button asChild size="lg" className="bg-white text-[var(--brand-primary-800)] hover:bg-white/90">
                 <Link to={hero.ctaLink || "/site/apply?type=training-enrollment&project=training"}>
                   {hero.ctaLabel || "Apply Online"} <ArrowRight className="h-4 w-4" />
                 </Link>
